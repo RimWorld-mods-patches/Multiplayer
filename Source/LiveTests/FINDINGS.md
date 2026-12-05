@@ -12,7 +12,12 @@ INFO MpServerLog Error: No handler for packet Server_Cursor in state ClientLoadi
 ```
 
 A later run also logged `No handler for packet Server_PlayerList in state ClientLoading` once during rejoin.
-Both are listed in `known-issues.json`.
+Both come from the same window: `Rejoiner.DoRejoin` switches the client to `ClientLoading` right after sending
+`Client_RequestRejoin`, on the same connection and with `Lenient` set, while the server keeps sending to the player
+as playing until `ServerPlayingState.HandleRejoin` moves it to loading. Packets in that window, such as the latencies
+broadcast every second through `SendToPlaying`, are logged and dropped. Dropping player-list packets is harmless:
+`ServerLoadingState` sends the full list after the world data. Both messages are listed in `known-issues.json`. The
+code is the same on upstream `codex/rimworld-1.7-runtime-fixes` and `dev`.
 
 Reproduce with MP12: host a disposable game, connect a peer, create a production
 join point, then invoke `Rejoiner.DoRejoin` on the remote peer. Cursor updates
