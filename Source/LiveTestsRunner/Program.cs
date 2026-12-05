@@ -135,6 +135,9 @@ internal sealed class Run(Options options, string workDir, Journal journal)
         var bundle = Bundle.Extract(workDir);
         var multiplayer = RequireMod(options.Multiplayer, bundle, "Multiplayer", "rwmt.multiplayer", "--multiplayer");
         var testMod = RequireMod(options.TestMod, bundle, "MultiplayerLiveTests", "rwmt.multiplayer.livetests", "--test-mod");
+        var extraMods = options.Mods
+            .Select(path => ModFolder.Read(FsLinks.Normalize(path)) ?? throw new SetupException($"--mod {path} is not a mod folder (no About/About.xml)."))
+            .ToList();
         Peer.RequireFreeUdpPort(MultiplayerPort);
 
         using var http = new HttpClient();
@@ -157,6 +160,7 @@ internal sealed class Run(Options options, string workDir, Journal journal)
         {
             harmonyFolder ??= stager.Stage(harmonyDownload!, "harmony");
             stager.Stage(multiplayer, "multiplayer");
+            foreach (var mod in extraMods) stager.Stage(mod, "mod-" + mod.PackageId);
             var rimApiFolder = stager.Stage(rimApi, "rimapi");
             stager.Stage(debugActions, "debugactions");
             stager.Stage(testMod, "testmod");
@@ -164,7 +168,7 @@ internal sealed class Run(Options options, string workDir, Journal journal)
             string[] active =
             [
                 Downloads.Harmony.PackageId, "ludeon.rimworld", .. dlc.Select(d => d.PackageId),
-                multiplayer.PackageId, rimApi.PackageId, debugActions.PackageId, testMod.PackageId
+                multiplayer.PackageId, .. extraMods.Select(m => m.PackageId), rimApi.PackageId, debugActions.PackageId, testMod.PackageId
             ];
             host.WriteProfile(game, active, rimApiFolder, windowX: 30);
             client.WriteProfile(game, active, rimApiFolder, windowX: 1080);
@@ -180,6 +184,7 @@ internal sealed class Run(Options options, string workDir, Journal journal)
                     ["os"] = $"{RuntimeInformation.OSDescription} {RuntimeInformation.OSArchitecture}",
                     ["game"] = game.Version,
                     ["dlc"] = dlc.Count == 0 ? "none" : string.Join(", ", dlc.Select(d => d.FolderName)),
+                    ["mods"] = extraMods.Count == 0 ? "none" : string.Join(", ", extraMods.Select(m => $"{m.Name} {m.Version}".Trim())),
                     ["harmony"] = ModFolder.Read(Path.Combine(game.ModsDir, harmonyFolder))?.Version ?? harmonyFolder,
                     ["rimapi"] = rimApi.Version,
                     ["runner"] = Program.Version,

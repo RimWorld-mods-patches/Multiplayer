@@ -14,6 +14,7 @@ internal sealed class Options
           --dlc <list>           all (default), none, or e.g. Royalty,Ideology
           --multiplayer <dir>    Multiplayer mod folder to test (default: the one built into this program)
           --test-mod <dir>       test mod folder (default: the one built into this program)
+          --mod <dir>            another mod to load after Multiplayer; repeat in load order
           --work-dir <dir>       where downloads, state and results go (default: a per-user folder)
           --keep-open            leave both games running afterwards; run `cleanup` when done
           --no-open              do not open the results folder at the end
@@ -25,6 +26,7 @@ internal sealed class Options
     public string Dlc { get; private set; } = "all";
     public string? Multiplayer { get; private set; }
     public string? TestMod { get; private set; }
+    public List<string> Mods { get; } = [];
     public string? WorkDir { get; private set; }
     public bool KeepOpen { get; private set; }
     public bool NoOpen { get; private set; }
@@ -44,6 +46,7 @@ internal sealed class Options
                 case "--dlc": o.Dlc = Value(); break;
                 case "--multiplayer": o.Multiplayer = Value(); break;
                 case "--test-mod": o.TestMod = Value(); break;
+                case "--mod": o.Mods.Add(Value()); break;
                 case "--work-dir": o.WorkDir = Value(); break;
                 case "--keep-open": o.KeepOpen = true; break;
                 case "--no-open": o.NoOpen = true; break;
