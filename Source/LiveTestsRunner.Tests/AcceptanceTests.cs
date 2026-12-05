@@ -51,6 +51,18 @@ public class AcceptanceTests
     }
 
     [Test]
+    public void ErrorsCarryTheirFirstStackFrame()
+    {
+        var log = "01:00:00 ERROR Root level exception in OnGUI(): System.NullReferenceException: boom\n"
+            + "[Ref 1234]\n   at Verse.Prefs.get_UIScale() in Assembly-CSharp.dll\n   at Verse.UI.ApplyUIScale()\n";
+        var error = Acceptance.LoggedErrors(log).Single();
+        Assert.That(error, Does.EndWith(" | at Verse.Prefs.get_UIScale() in Assembly-CSharp.dll"));
+        Assert.That(KnownIssue.Match(KnownIssue.LoadEmbedded(), error)?.Id, Is.EqualTo("startup-scroll-before-prefs"));
+        Assert.That(KnownIssue.Match(KnownIssue.LoadEmbedded(),
+            "01:00:00 ERROR Root level exception in OnGUI(): System.NullReferenceException: boom | at Mod.Draw()"), Is.Null);
+    }
+
+    [Test]
     public void AnsiColorsDoNotHideErrors() =>
         Assert.That(Acceptance.LoggedErrors("\u001b[31m01:00:00 ERROR boom\u001b[0m"), Is.EqualTo(new[] { "01:00:00 ERROR boom" }));
 

@@ -135,16 +135,11 @@ internal sealed class Run(Options options, string workDir, Journal journal)
         var bundle = Bundle.Extract(workDir);
         var multiplayer = RequireMod(options.Multiplayer, bundle, "Multiplayer", "rwmt.multiplayer", "--multiplayer");
         var testMod = RequireMod(options.TestMod, bundle, "MultiplayerLiveTests", "rwmt.multiplayer.livetests", "--test-mod");
-        var extraMods = options.Mods
+        var suiteDefinition = Suites.Get(options.Suite);
+        var explicitMods = options.Mods
             .Select(path => ModFolder.Read(FsLinks.Normalize(path)) ?? throw new SetupException($"--mod {path} is not a mod folder (no About/About.xml)."))
             .ToList();
-        if (options.Suite == "vanilla-expanded")
-        {
-            var missing = VanillaExpandedSuite.RequiredMods.Where(r => extraMods.All(m => m.PackageId != r.PackageId)).ToList();
-            if (missing.Count > 0)
-                throw new SetupException("The vanilla-expanded suite needs " + string.Join(", ", missing.Select(r => r.Name))
-                    + ". Pass each mod folder with --mod, in load order.");
-        }
+        var extraMods = Suites.ResolveMods(suiteDefinition, explicitMods, game);
         Peer.RequireFreeUdpPort(MultiplayerPort);
 
         using var http = new HttpClient();
@@ -210,9 +205,7 @@ internal sealed class Run(Options options, string workDir, Journal journal)
                 if (!peer.LogContains("[MP-LIVE] registered"))
                     throw new SetupException($"The test mod did not load in the {peer.Role} game. See {peer.LogPath}");
 
-            SuiteBase suite = options.Suite == "vanilla-expanded"
-                ? new VanillaExpandedSuite(host, client, ct)
-                : new CoreSuite(host, client, ct);
+            var suite = suiteDefinition.Create(host, client, ct);
             report.Cases.AddRange(suite.Cases);
             try
             {

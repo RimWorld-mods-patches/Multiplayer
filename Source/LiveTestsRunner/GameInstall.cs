@@ -28,6 +28,22 @@ internal sealed record ModFolder(string Path, string PackageId, string Name, str
         }
     }
 
+    /// <summary>Whether About.xml lists the game's major.minor version, as RimWorld checks it.</summary>
+    public bool Supports(string gameVersion)
+    {
+        var wanted = string.Join('.', gameVersion.Split('.', ' ').Take(2));
+        try
+        {
+            var root = XDocument.Load(System.IO.Path.Combine(Path, "About", "About.xml")).Root!;
+            return root.Elements().Where(e => e.Name.LocalName.Equals("supportedVersions", StringComparison.OrdinalIgnoreCase))
+                .Elements().Any(e => e.Value.Trim() == wanted);
+        }
+        catch (Exception e) when (e is System.Xml.XmlException or IOException)
+        {
+            return false;
+        }
+    }
+
     public static List<ModFolder> Scan(string modsDir) =>
         Directory.Exists(modsDir)
             ? Directory.EnumerateDirectories(modsDir).Select(Read).OfType<ModFolder>().ToList()
@@ -37,6 +53,10 @@ internal sealed record ModFolder(string Path, string PackageId, string Name, str
 internal sealed record GameInstall(string Root, string Executable, string ModsDir, string Version, IReadOnlyList<ModFolder> Dlc)
 {
     public const string SteamAppId = "294100";
+
+    /// <summary>The library's Workshop items for RimWorld, beside steamapps/common; null outside Steam.</summary>
+    public string? WorkshopDir =>
+        Path.GetFullPath(Path.Combine(Root, "..", "..", "workshop", "content", SteamAppId)) is var dir && Directory.Exists(dir) ? dir : null;
 
     public static GameInstall Locate(string? explicitPath)
     {

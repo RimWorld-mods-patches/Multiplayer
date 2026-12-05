@@ -31,11 +31,20 @@ internal static partial class Acceptance
     public static string Show(IEnumerable<JsonObject> pair) => string.Join(" | ", pair.Select(p => p.ToJsonString()));
 
     /// <summary>
-    /// ERROR/FATAL lines, plus Multiplayer network errors, which its logger writes inside INFO lines.
+    /// ERROR/FATAL lines, plus Multiplayer network errors, which its logger writes inside INFO lines. An exception's
+    /// first stack frame is appended after " | ", so a known issue can tell apart errors whose message is generic.
     /// </summary>
-    public static IEnumerable<string> LoggedErrors(string text) =>
-        Peer.Ansi().Replace(text, "").Split('\n').Select(l => l.TrimEnd('\r'))
-            .Where(l => ErrorLine().IsMatch(l) || l.Contains("INFO MpServerLog Error:"));
+    public static IEnumerable<string> LoggedErrors(string text)
+    {
+        var lines = Peer.Ansi().Replace(text, "").Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (!ErrorLine().IsMatch(lines[i]) && !lines[i].Contains("INFO MpServerLog Error:")) continue;
+            // RimWorld puts a [Ref ...] line between the message and the trace.
+            var frame = lines.Skip(i + 1).Take(2).Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("at "));
+            yield return frame == null ? lines[i] : lines[i] + " | " + frame;
+        }
+    }
 
     [GeneratedRegex(@"^\d\d:\d\d:\d\d\s+(ERROR|FATAL)\b")]
     private static partial Regex ErrorLine();

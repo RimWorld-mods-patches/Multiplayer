@@ -22,7 +22,8 @@ public sealed class LiveTestMod : Mod
         Sync.RegisterSyncMethod(typeof(Actions), nameof(Actions.AddToStack)).SetContext(SyncContext.CurrentMap);
         Sync.RegisterSyncMethod(typeof(Actions), nameof(Actions.GeneratePawn)).SetContext(SyncContext.CurrentMap);
         Sync.RegisterSyncMethod(typeof(Actions), nameof(Actions.GenerateSecondMap)).SetContext(SyncContext.CurrentMap);
-        Sync.RegisterSyncMethod(typeof(Actions), nameof(Actions.SpawnPipeBuildings));
+        Sync.RegisterSyncMethod(typeof(Actions), nameof(Actions.SpawnNamed));
+        Sync.RegisterSyncMethod(typeof(Actions), nameof(Actions.NameExisting));
         LongEventDisplayPatch.Apply();
         Log.Message("[MP-LIVE] registered");
     }

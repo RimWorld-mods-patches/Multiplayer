@@ -69,8 +69,8 @@ public class MiscTests
     public void SuitesAreOptInAndModsKeepTheirOrder()
     {
         Assert.That(Options.Parse([]).Suite, Is.EqualTo("core"));
-        var o = Options.Parse(["--suite", "Vanilla-Expanded", "--mod", "a", "--mod", "b"]);
-        Assert.That(o.Suite, Is.EqualTo("vanilla-expanded"));
+        var o = Options.Parse(["--suite", "Vanilla-Expanded-Framework", "--mod", "a", "--mod", "b"]);
+        Assert.That(o.Suite, Is.EqualTo("vanilla-expanded-framework"));
         Assert.That(o.Mods, Is.EqualTo(new[] { "a", "b" }));
         Assert.Throws<SetupException>(() => Options.Parse(["--suite", "everything"]));
     }

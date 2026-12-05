@@ -23,6 +23,7 @@ internal sealed partial class Peer : IDisposable
 
     public string Role { get; }
     public string LogPath { get; }
+    public string RequestPath => Path.Combine(Profile, "request.json");
     public string Profile { get; }
     public int ApiPort { get; }
     private string BaseUrl => $"http://localhost:{ApiPort}";
@@ -96,6 +97,7 @@ internal sealed partial class Peer : IDisposable
         info.WorkingDirectory = runDir;
         info.UseShellExecute = false;
         info.Environment["SteamAppId"] = GameInstall.SteamAppId;
+        info.Environment["MPLIVETEST_REQUEST"] = RequestPath;
         process = new Process { StartInfo = info };
         if (logWriter != null)
         {
@@ -252,6 +254,13 @@ internal sealed partial class Peer : IDisposable
     }
 
     public Task<JsonObject> SnapshotAsync(CancellationToken ct) => EventAsync("snapshot", "snapshot", ct);
+
+    /// <summary>Invokes one of the generic actions with its request, and waits for its event.</summary>
+    public Task<JsonObject> RequestAsync(string action, string phase, JsonObject request, CancellationToken ct)
+    {
+        File.WriteAllText(RequestPath, request.ToJsonString());
+        return EventAsync(action, phase, ct);
+    }
 
     private const string EventMarker = "[MP-LIVE] ";
 

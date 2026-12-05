@@ -2,7 +2,10 @@ namespace Multiplayer.LiveTestsRunner;
 
 internal sealed class Options
 {
-    public const string Usage = """
+    public static string Usage => UsageText + "\nCompatibility suites:\n" + string.Join("\n",
+        Suites.All.Where(s => s != Suites.Core).Select(s => $"  {s.Name,-28} {s.Description}; needs {string.Join(", ", s.Mods.Select(m => m.Name))}")) + "\n";
+
+    private const string UsageText = """
         Runs the Multiplayer two-player live tests against your RimWorld 1.7 install.
 
         Usage:
@@ -10,12 +13,13 @@ internal sealed class Options
           multiplayer-livetests cleanup       undo what an interrupted run left behind
 
         Options:
-          --suite <name>         core (default), or vanilla-expanded with its mods passed through --mod
+          --suite <name>         which cases to run: core (default), or a compatibility suite (see below)
           --game <path>          RimWorld folder (default: found through Steam)
           --dlc <list>           all (default), none, or e.g. Royalty,Ideology
           --multiplayer <dir>    Multiplayer mod folder to test (default: the one built into this program)
           --test-mod <dir>       test mod folder (default: the one built into this program)
-          --mod <dir>            another mod to load after Multiplayer; repeat in load order
+          --mod <dir>            another mod to load after Multiplayer; repeat in load order. A suite finds
+                                 its own mods in the Mods and Workshop folders; --mod overrides them
           --work-dir <dir>       where downloads, state and results go (default: a per-user folder)
           --keep-open            leave both games running afterwards; run `cleanup` when done
           --no-open              do not open the results folder at the end
@@ -46,11 +50,7 @@ internal sealed class Options
                 case "run" or "cleanup" when i == 0: o.Command = args[i]; break;
                 case "--game": o.Game = Value(); break;
                 case "--dlc": o.Dlc = Value(); break;
-                case "--suite":
-                    o.Suite = Value().ToLowerInvariant();
-                    if (o.Suite is not ("core" or "vanilla-expanded"))
-                        throw new SetupException($"Unknown suite {o.Suite}. Suites: core, vanilla-expanded");
-                    break;
+                case "--suite": o.Suite = Suites.Get(Value().ToLowerInvariant()).Name; break;
                 case "--multiplayer": o.Multiplayer = Value(); break;
                 case "--test-mod": o.TestMod = Value(); break;
                 case "--mod": o.Mods.Add(Value()); break;

@@ -92,22 +92,24 @@ artifacts/livetests-runner/osx-arm64/multiplayer-livetests --multiplayer "$PWD" 
 `--keep-open` leaves both games running for inspection; `multiplayer-livetests cleanup` closes them and undoes
 the mod changes afterwards.
 
-**Compatibility suites.** Without `--suite` the runner runs Multiplayer's own cases (`core`). Other suites check
-Multiplayer Compatibility against the mods it patches, and only run when asked for. They need those mods, passed
-as folders with `--mod` in load order; a folder is enough, so neither Steam nor a Workshop subscription is needed.
-`--mod` also works with `core`, to run Multiplayer's cases next to other mods.
-
-| Suite | Mods | Cases |
-|---|---|---|
-| `vanilla-expanded` | Vanilla Expanded Framework, Vanilla Chemfuel Expanded, Multiplayer Compatibility | VE01–VE06: pipe system buttons pressed on one peer must change both, and survive save/reload |
+**Compatibility suites.** Without `--suite` the runner runs Multiplayer's own cases (`core`). Each other suite
+checks Multiplayer Compatibility against one mod, and only runs when asked for; `--help` lists them. A suite finds
+its mods in the game's `Mods` folder or the Steam Workshop folder, skipping copies made for another game version;
+`--mod <dir>` gives a folder instead, which needs neither Steam nor a subscription. `--mod` also works with
+`core`, to run Multiplayer's cases next to other mods.
 
 ```sh
-multiplayer-livetests --suite vanilla-expanded \
-  --mod <VanillaExpandedFramework> --mod <VanillaChemfuelExpanded> --mod <Multiplayer-Compatibility>
+multiplayer-livetests --suite common-sense
+multiplayer-livetests --suite allow-tool --mod <HugsLib 1.7 port> --mod <Allow Tool 1.7 port>
 ```
 
-A case presses a button through its own delegate, as a click would, and then compares everything the buildings
-save on both peers, so a button whose sync patch is missing fails the case instead of changing one peer only.
+Every suite joins, checks that compat initialized for the mod on both peers, and fails on any error compat logs
+while patching. Its own cases then use the test mod's generic actions (`GenericCases.cs`): the runner writes each
+request to a file, because debug actions take no arguments. A case presses a button, calls a mod method or uses a
+designator on one peer, as a player would, then compares everything the named things save, plus thing counts,
+areas and designations, on both peers. A sync patch that is missing changes only the presser's game, and the case
+fails. [COMPAT-COVERAGE.md](COMPAT-COVERAGE.md) ranks the patched mods by popularity and lists the suites and what
+they found.
 
 **What it changes, and how that is undone.** Profiles, saves and logs stay in the work directory. In the game's
 `Mods` folder it creates `zz-mplivetest-*` links, and it moves aside any *local* copy of a mod it links (a second
