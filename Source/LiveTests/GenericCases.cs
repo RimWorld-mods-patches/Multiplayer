@@ -70,6 +70,31 @@ public static partial class Actions
         SpawnNamed(name, def.defName, Flag(request, "frame"), Flag(request, "forbidden"));
     }
 
+    /// <summary>Spawns a pawn of "kind" without a faction near the colony, unconscious from anesthetic when "downed".</summary>
+    [DebugAction(Category, "Live: spawn pawn", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+    public static void SpawnPawnRequest()
+    {
+        var request = Request();
+        var kind = DefDatabase<PawnKindDef>.GetNamedSilentFail(Str(request, "kind") ?? "");
+        Require(Str(request, "name") != null && kind != null, $"Unknown pawn kind {Str(request, "kind")}");
+        SpawnNamedPawn(Str(request, "name"), kind.defName, Flag(request, "downed"));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static void SpawnNamedPawn(string name, string kindName, bool downed)
+    {
+        Require(MP.ExecutingCmds, "Spawning must be synchronized");
+        Require(!Named.ids.ContainsKey(name), $"{name} already exists");
+        var map = Find.Maps.First();
+        var cell = GenRadial.RadialCellsAround(map.Center, 40, true)
+            .First(c => c.Standable(map) && !c.Fogged(map) && c.GetFirstPawn(map) == null && map.reachability.CanReachColony(c));
+        var pawn = PawnGenerator.GeneratePawn(DefDatabase<PawnKindDef>.GetNamed(kindName));
+        GenSpawn.Spawn(pawn, cell, map);
+        if (downed) pawn.health.AddHediff(HediffDefOf.Anesthetic);
+        Named.ids[name] = pawn.thingIDNumber;
+        Emit("spawned", new { name, id = pawn.thingIDNumber, def = pawn.def.defName, downed = pawn.Downed });
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static void SpawnNamed(string name, string defName, bool frame, bool forbidden)
     {
@@ -108,7 +133,10 @@ public static partial class Actions
         Emit("spawned", new { name, id = thing.thingIDNumber, def = defName });
     }
 
-    /// <summary>Names an existing thing on every peer: "pick" is colonist (one wearing apparel) or apparel (worn by "of").</summary>
+    /// <summary>
+    /// Names an existing thing on every peer: "pick" is colonist (one wearing apparel), fighter (one capable of
+    /// violence) or apparel (worn by "of").
+    /// </summary>
     [DebugAction(Category, "Live: name", allowedGameStates = AllowedGameStates.PlayingOnMap)]
     public static void NameRequest()
     {
@@ -124,6 +152,8 @@ public static partial class Actions
         {
             "colonist" => Find.Maps.First().mapPawns.FreeColonistsSpawned.OrderBy(p => p.thingIDNumber)
                 .FirstOrDefault(p => p.apparel?.WornApparelCount > 0),
+            "fighter" => Find.Maps.First().mapPawns.FreeColonistsSpawned.OrderBy(p => p.thingIDNumber)
+                .FirstOrDefault(p => !p.WorkTagIsDisabled(WorkTags.Violent) && !p.Downed),
             "apparel" => (NamedThing(of) as Pawn)?.apparel?.WornApparel.OrderBy(a => a.thingIDNumber).FirstOrDefault(),
             _ => throw new InvalidOperationException("Unknown pick " + pick),
         };
@@ -174,8 +204,9 @@ public static partial class Actions
 
     /// <summary>
     /// Calls a mod method from the interface, as its UI would: "type" and "method", on a new instance when "new" is
-    /// true, otherwise static; "args" are names of things; "select" selects a named thing first. Multiplayer must
-    /// turn a synced method into a command.
+    /// true, otherwise static; "args" are names of things; "select" selects a named thing first; "choose_option"
+    /// runs the action of the float menu option the method returns. Multiplayer must turn a synced method or
+    /// delegate into a command.
     /// </summary>
     [DebugAction(Category, "Live: invoke", allowedGameStates = AllowedGameStates.PlayingOnMap)]
     public static void Invoke()
@@ -200,8 +231,15 @@ public static partial class Actions
         var instance = method.IsStatic ? null
             : request.TryGetProperty("new", out var n) && n.GetBoolean() ? Activator.CreateInstance(type, nonPublic: true)
             : throw new InvalidOperationException($"{type.Name}.{method.Name} needs an instance; pass \"new\": true");
-        method.Invoke(instance, args);
-        Emit("invoked", new { type = type.FullName, method = method.Name });
+        var result = method.Invoke(instance, args);
+        // A method that builds a float menu option: choose it, as a click in the menu would.
+        if (Flag(request, "choose_option"))
+        {
+            var option = result as FloatMenuOption;
+            Require(option?.action != null, $"{type.Name}.{method.Name} offered no option to choose: {(option?.Label ?? "null")}");
+            option.action();
+        }
+        Emit("invoked", new { type = type.FullName, method = method.Name, option = (result as FloatMenuOption)?.Label });
     }
 
     /// <summary>

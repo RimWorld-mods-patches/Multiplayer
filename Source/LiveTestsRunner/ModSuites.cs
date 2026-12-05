@@ -149,6 +149,22 @@ internal sealed class AllowToolSuite(Peer hostPeer, Peer clientPeer, Cancellatio
             await Invoke(client, "AllowTool.Designator_AllowAll", "AllowAllTheThings", newInstance: true);
             return Arr(await WaitThings(t => !Forbidden(t["steel"]) && !Forbidden(t["wood"])));
         }),
+        new("A colonist who can fight and a downed hare", async () =>
+            new JsonArray(await Name("hunter", "fighter"), await SpawnPawn("hare", "Hare", downed: true))),
+        // The option's delegate is synced through compat's worker for its closure, the code its 1.7 fix changed.
+        // Without it Multiplayer syncs the ordered job instead, which loses the job's melee verb: the hare still dies
+        // by another attack, so only the warning about the unresolved verb tells the two apart.
+        new("Client orders the hare finished off from the right-click menu", async () =>
+        {
+            await Invoke(client, "AllowTool.WorkGiver_FinishOff", "InjectThingFloatOptionIfNeeded",
+                args: ["hare", "hunter"], chooseOption: true);
+            var running = await RunUntil(i => !Spawned(i, "hare"));
+            var paused = await WaitInspect(i => !Spawned(i, "hare"));
+            foreach (var peer in Peers)
+                if (peer.LogContains("Could not resolve reference to object with loadID Verb"))
+                    throw new CaseFailure($"The finish-off job reached {peer.Role} without its melee verb: it went through Multiplayer's job sync, not compat's");
+            return new JsonObject { ["running"] = Arr(running), ["paused"] = Arr(paused) };
+        }),
     ];
 }
 

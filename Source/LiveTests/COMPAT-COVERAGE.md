@@ -104,9 +104,9 @@ Against the mods' current 1.7 builds, on 2026-12-05:
 
 | Suite | Found | Fixed in compat |
 |---|---|---|
-| vanilla-expanded-framework | The animal draft gizmo moved out of the `Pawn.GetGizmos` postfix, so compat threw while patching it; the toggle itself stayed synced through Multiplayer's `Drafted` setter | `5c35fa2` |
-| rpg-style-inventory | Dropping from the gear tab threw a NullReferenceException on every peer: the tab built by the sync worker has no `cachedPawn` | `cf4d6f3` |
-| allow-tool | Compat failed to load against the 1.7 port: the newer compiler captures the finish-off closure differently. The suite proves the load, not the finish-off sync itself | `a70327b` |
+| vanilla-expanded-framework | The animal draft gizmo moved out of the `Pawn.GetGizmos` postfix, so compat threw while patching it; the toggle itself stayed synced through Multiplayer's `Drafted` setter | `b0c4aa0` |
+| rpg-style-inventory | Dropping from the gear tab threw a NullReferenceException on every peer: the tab built by the sync worker has no `cachedPawn` | `8224f7d` |
+| allow-tool | Compat failed to load against the 1.7 port: the newer compiler captures the finish-off closure differently. AT06 then uses the finish-off menu option; with compat's registration removed it fails, because Multiplayer's own job sync loses the melee verb | `738a5ab` |
 
 ## Adding a suite
 

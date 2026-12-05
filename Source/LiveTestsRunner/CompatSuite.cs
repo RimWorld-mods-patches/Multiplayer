@@ -96,11 +96,22 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         return Arr(await WaitInspect(i => i["things"]?[name] is not null));
     }
 
-    /// <summary>Calls a mod method from the interface of one peer, as its UI would.</summary>
-    protected Task Invoke(Peer peer, string type, string method, string[]? args = null, string? select = null, bool newInstance = false) =>
+    /// <summary>Spawns a factionless pawn near the colony on the host, unconscious when downed.</summary>
+    protected async Task<JsonNode> SpawnPawn(string name, string kind, bool downed = false)
+    {
+        await host.RequestAsync("spawn pawn", "spawned", new JsonObject { ["name"] = name, ["kind"] = kind, ["downed"] = downed }, ct);
+        return Arr(await WaitInspect(i => Spawned(i, name)));
+    }
+
+    /// <summary>
+    /// Calls a mod method from the interface of one peer, as its UI would; with chooseOption, also chooses the float
+    /// menu option the method returns.
+    /// </summary>
+    protected Task Invoke(Peer peer, string type, string method, string[]? args = null, string? select = null,
+        bool newInstance = false, bool chooseOption = false) =>
         peer.RequestAsync("invoke", "invoked", new JsonObject
         {
-            ["type"] = type, ["method"] = method, ["new"] = newInstance, ["select"] = select,
+            ["type"] = type, ["method"] = method, ["new"] = newInstance, ["select"] = select, ["choose_option"] = chooseOption,
             ["args"] = new JsonArray((args ?? []).Select(a => (JsonNode)a).ToArray()),
         }, ct);
 
