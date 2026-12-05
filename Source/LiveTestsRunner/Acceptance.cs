@@ -52,6 +52,9 @@ internal static partial class Acceptance
 
 internal sealed class CaseFailure(string message) : Exception(message);
 
+/// <summary>A case this machine cannot run, such as one that needs a game window shown. Stops the batch without failing it.</summary>
+internal sealed class CaseBlocked(string message) : Exception(message);
+
 internal sealed record KnownIssue(string Id, Regex Pattern, string Description)
 {
     public static IReadOnlyList<KnownIssue> LoadEmbedded()

@@ -34,6 +34,10 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     public static readonly ModRequirement VanillaExpandedFramework = new("oskarpotocki.vanillafactionsexpanded.core",
         "Vanilla Expanded Framework", "https://github.com/Vanilla-Expanded/VanillaExpandedFramework");
 
+    /// <summary>A Vanilla Expanded mod, from the Vanilla-Expanded GitHub organization.</summary>
+    public static ModRequirement VanillaExpanded(string packageId, string name, string repository) =>
+        new(packageId, name, "https://github.com/Vanilla-Expanded/" + repository);
+
     private List<CaseResult>? cases;
     private List<ModCase>? modCases;
 
@@ -44,6 +48,9 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     protected abstract string[] CompatFor { get; }
 
     protected abstract IEnumerable<ModCase> ModCases();
+
+    /// <summary>Window types whose open count each peer reports, and the peers must agree on.</summary>
+    protected virtual string[] Windows => [];
 
     private List<ModCase> AllCases => modCases ??=
     [
@@ -117,13 +124,51 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     /// Calls a mod method from the interface of one peer, as its UI would; with chooseOption, also chooses the float
     /// menu option the method returns.
     /// </summary>
+    /// <param name="on">A named thing, or "window" for the open window of the type, to call the method on.</param>
+    /// <param name="optionKey">With several options, the label key of the one to choose.</param>
+    /// <param name="closeWindow">Closes the window afterwards, as its confirm button does.</param>
     protected Task Invoke(Peer peer, string type, string method, string[]? args = null, string? select = null,
-        bool newInstance = false, bool chooseOption = false) =>
+        bool newInstance = false, bool chooseOption = false, string? on = null, string? optionKey = null, bool closeWindow = false) =>
         peer.RequestAsync("invoke", "invoked", new JsonObject
         {
             ["type"] = type, ["method"] = method, ["new"] = newInstance, ["select"] = select, ["choose_option"] = chooseOption,
+            ["on"] = on, ["option_key"] = optionKey, ["close_window"] = closeWindow,
             ["args"] = new JsonArray((args ?? []).Select(a => (JsonNode)a).ToArray()),
         }, ct);
+
+    /// <summary>
+    /// Draws a named thing's gizmo of this type on one peer, in a real OnGUI event, and changes a field of "on"
+    /// ("thing" or "comp:Type") while it draws, as its slider or list would.
+    /// </summary>
+    protected Task<JsonObject> GuiGizmo(Peer peer, string thing, string gizmo, string on, string field, JsonNode value) =>
+        Gui(peer, new JsonObject
+        {
+            ["target"] = "gizmo", ["thing"] = thing, ["gizmo"] = gizmo, ["on"] = on, ["field"] = field, ["value"] = value,
+        });
+
+    /// <summary>Changes a field of the open window of this type on one peer while it draws.</summary>
+    protected Task<JsonObject> GuiWindow(Peer peer, string window, string field, JsonNode value) =>
+        Gui(peer, new JsonObject
+        {
+            ["target"] = "window", ["window"] = window, ["on"] = "window", ["field"] = field, ["value"] = value,
+        });
+
+    private async Task<JsonObject> Gui(Peer peer, JsonObject request)
+    {
+        try
+        {
+            return await peer.RequestAsync("gui", "gui_set", request, ct);
+        }
+        catch (TimeoutException)
+        {
+            var status = await peer.EventAsync("gui status", "gui_status", ct);
+            // RimWorld 1.7's engine runs no OnGUI for a covered or hidden game window.
+            if ((int?)status["events"] == 0)
+                throw new CaseBlocked($"the {peer.Role} game ran no OnGUI: its window was covered or minimized, "
+                    + "and RimWorld 1.7 draws no UI for a window that is not shown. Keep both game windows visible");
+            throw new CaseFailure($"{peer.Role} did not make the change: {status.ToJsonString()}");
+        }
+    }
 
     /// <summary>Uses a designator from one peer, on a named thing's cell or on the first cell it accepts.</summary>
     protected Task Designate(Peer peer, string type, JsonObject? fields = null, string? at = null) =>
@@ -156,7 +201,11 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
         int timeoutSeconds = 60, bool allowRunning = false)
     {
         var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
-        var request = new JsonObject { ["count"] = new JsonArray((count ?? []).Select(c => (JsonNode)c).ToArray()) };
+        var request = new JsonObject
+        {
+            ["count"] = new JsonArray((count ?? []).Select(c => (JsonNode)c).ToArray()),
+            ["windows"] = new JsonArray(Windows.Select(w => (JsonNode)w).ToArray()),
+        };
         while (true)
         {
             if (!allowRunning) await WaitPair(timeoutSeconds: timeoutSeconds);
@@ -184,6 +233,9 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     protected static bool Spawned(JsonObject inspected, string name) => (bool?)inspected["things"]?[name]?["spawned"] == true;
 
     protected static int Count(JsonObject inspected, string group, string key) => (int?)inspected[group]?[key] ?? 0;
+
+    /// <summary>A named pawn's hair, hair colour and beard.</summary>
+    protected static string? Style(JsonObject inspected, string name) => (string?)inspected["things"]?[name]?["style"];
 
     /// <summary>The named things' saved XML, once both peers agree on it.</summary>
     protected async Task<Dictionary<string, XElement>> Things() => Saved((await WaitThings())[0]);
@@ -217,7 +269,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     private static string Differences(JsonObject host, JsonObject client)
     {
         var parts = new List<string>();
-        foreach (var group in new[] { "counts", "areas", "designations" })
+        foreach (var group in new[] { "counts", "areas", "designations", "windows" })
             if (!JsonNode.DeepEquals(host[group], client[group]))
                 parts.Add($"{group} host {host[group]?.ToJsonString()} client {client[group]?.ToJsonString()}");
         var (h, c) = (Saved(host), Saved(client));
@@ -230,8 +282,12 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
             if (diffs.Count > 0 || !XNode.DeepEquals(hx, cx)) parts.Add($"{n}: " + string.Join(", ", diffs.DefaultIfEmpty("saved XML differs")));
         }
         foreach (var n in host["things"]!.AsObject().Select(p => p.Key))
+        {
             if (!JsonNode.DeepEquals(host["things"]![n]!["spawned"], client["things"]?[n]?["spawned"]))
                 parts.Add($"{n} spawned on one peer only");
+            if (Style(host, n) != Style(client, n))
+                parts.Add($"{n} style host {Style(host, n)} client {Style(client, n)}");
+        }
         return parts.Count == 0 ? "reports differ" : string.Join("; ", parts);
     }
 
@@ -239,7 +295,9 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     {
         var text = $"tick {inspected["tick"]}, colonists {inspected["colonists"]?.ToJsonString()}; "
             + string.Join("; ", Saved(inspected).Select(p => $"{p.Key}: {Shorten(p.Value)}"))
-            + $" counts {inspected["counts"]?.ToJsonString()} areas {inspected["areas"]?.ToJsonString()} designations {inspected["designations"]?.ToJsonString()}";
+            + $" counts {inspected["counts"]?.ToJsonString()} areas {inspected["areas"]?.ToJsonString()} designations {inspected["designations"]?.ToJsonString()}"
+            + $" windows {inspected["windows"]?.ToJsonString()} styles "
+            + string.Join(", ", inspected["things"]!.AsObject().Where(p => p.Value?["style"] != null).Select(p => $"{p.Key}: {p.Value!["style"]}"));
         return text.Length > 1200 ? text[..1200] + "…" : text;
     }
 

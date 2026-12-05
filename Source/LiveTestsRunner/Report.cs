@@ -17,6 +17,9 @@ internal sealed class Report
     public List<LogError> LogErrors { get; } = [];
     public string? Error { get; set; }
     public bool Interrupted { get; set; }
+
+    /// <summary>Why the batch stopped at a case this machine could not run; later cases stay NOT RUN.</summary>
+    public string? Blocked { get; set; }
     public double Seconds { get; set; }
 
     public bool HasUnknownErrors => LogErrors.Any(e => e.Known == null);
@@ -24,6 +27,7 @@ internal sealed class Report
     public string Status =>
         Interrupted ? "INTERRUPTED"
         : Error != null || HasUnknownErrors || Cases.Any(c => c.Status == "FAIL") ? "FAIL"
+        : Blocked != null ? "BLOCKED"
         : "PASS";
 
     public void CollectLogErrors(IEnumerable<Peer> peers, IReadOnlyList<KnownIssue> known)
@@ -39,6 +43,7 @@ internal sealed class Report
         md.AppendLine($"# Multiplayer live tests: {Status}").AppendLine();
         md.Append(CaseTable()).AppendLine();
         if (Error != null) md.AppendLine("**Stopped:** " + Error).AppendLine();
+        if (Blocked != null) md.AppendLine("**Stopped, blocked:** " + Blocked).AppendLine();
         var unknown = LogErrors.Where(e => e.Known == null).ToList();
         if (unknown.Count > 0)
         {
@@ -78,7 +83,7 @@ internal sealed class Report
     {
         ["status"] = Status,
         ["duration_seconds"] = Math.Round(Seconds, 1),
-        ["error"] = Error,
+        ["error"] = Error, ["blocked"] = Blocked,
         ["environment"] = Environment.DeepClone(),
         ["cases"] = new JsonArray(Cases.Select(c => (JsonNode)new JsonObject
         {

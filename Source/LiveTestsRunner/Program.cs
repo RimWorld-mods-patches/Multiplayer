@@ -7,7 +7,7 @@ namespace Multiplayer.LiveTestsRunner;
 
 internal static class ExitCodes
 {
-    public const int Pass = 0, Fail = 1, Setup = 2, Interrupted = 3;
+    public const int Pass = 0, Fail = 1, Setup = 2, Interrupted = 3, Blocked = 4;
 }
 
 public static class Program
@@ -215,6 +215,10 @@ internal sealed class Run(Options options, string workDir, Journal journal)
             {
                 report.Error = e.Message;
             }
+            catch (CaseBlocked e)
+            {
+                report.Blocked = e.Message;
+            }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 report.Interrupted = true;
@@ -240,6 +244,7 @@ internal sealed class Run(Options options, string workDir, Journal journal)
         Console.WriteLine();
         Console.WriteLine($"Result: {report.Status}");
         if (report.Error != null) Console.WriteLine(report.Error);
+        if (report.Blocked != null) Console.WriteLine(report.Blocked);
         foreach (var error in report.LogErrors.Where(e => e.Known == null).Take(5))
             Console.WriteLine($"Log error [{error.Peer}]: {error.Line}");
         Console.WriteLine($"Results: {runDir}");
@@ -254,6 +259,7 @@ internal sealed class Run(Options options, string workDir, Journal journal)
         {
             "PASS" => ExitCodes.Pass,
             "INTERRUPTED" => ExitCodes.Interrupted,
+            "BLOCKED" => ExitCodes.Blocked,
             _ => ExitCodes.Fail,
         };
     }

@@ -202,16 +202,7 @@ public static partial class Actions
                 ?.GetValue(comp) as Command;
             Require(command != null, $"{compType}.{field} is not a button");
         }
-        else
-        {
-            // Selected, as when a player clicks it: some mods act on the selection rather than on the thing.
-            Find.Selector.ClearSelection();
-            Find.Selector.Select(thing, playSound: false, forceDesignatorDeselect: false);
-            var label = Str(request, "label_key").Translate().ToString();
-            var gizmos = thing.GetGizmos().OfType<Command>().ToList();
-            command = gizmos.FirstOrDefault(c => c.Label == label);
-            Require(command != null, $"{name} has no button labelled \"{label}\"; it has: {string.Join(", ", gizmos.Select(c => c.Label))}");
-        }
+        else command = (Command)FindGizmo(thing, null, Str(request, "label_key"));
         Require(!command.Disabled, $"{command.Label} is disabled: {command.disabledReason}");
         switch (command)
         {
@@ -248,18 +239,34 @@ public static partial class Actions
             Find.Selector.ClearSelection();
             Find.Selector.Select(NamedThing(selected), playSound: false, forceDesignatorDeselect: false);
         }
+        var on = Str(request, "on");
         var instance = method.IsStatic ? null
+            : on == "window" ? Find.WindowStack.Windows.FirstOrDefault(w => w.GetType() == type)
+                ?? throw new InvalidOperationException($"No {type.Name} window is open")
+            : on != null ? NamedThing(on)
             : request.TryGetProperty("new", out var n) && n.GetBoolean() ? Activator.CreateInstance(type, nonPublic: true)
-            : throw new InvalidOperationException($"{type.Name}.{method.Name} needs an instance; pass \"new\": true");
+            : throw new InvalidOperationException($"{type.Name}.{method.Name} needs an instance; pass \"new\": true or \"on\"");
         var result = method.Invoke(instance, args);
-        // A method that builds a float menu option: choose it, as a click in the menu would.
+        // A method that builds float menu options: choose one, as a click in the menu would. With several, the one
+        // labelled with the translation of "option_key".
+        FloatMenuOption option = null;
         if (Flag(request, "choose_option"))
         {
-            var option = result as FloatMenuOption;
-            Require(option?.action != null, $"{type.Name}.{method.Name} offered no option to choose: {(option?.Label ?? "null")}");
+            var options = result as IEnumerable<FloatMenuOption> ?? (result is FloatMenuOption single ? new[] { single } : []);
+            var list = options.ToList();
+            option = Str(request, "option_key") is { } key ? list.FirstOrDefault(o => o.Label == key.Translate().ToString())
+                : list.Count == 1 ? list[0] : null;
+            Require(option?.action != null && !option.Disabled,
+                $"{type.Name}.{method.Name} offered no option to choose: {string.Join(", ", list.Select(o => o.Label))}");
             option.action();
         }
-        Emit("invoked", new { type = type.FullName, method = method.Name, option = (result as FloatMenuOption)?.Label });
+        // A window's confirm button calls its method, then closes the window.
+        if (Flag(request, "close_window"))
+        {
+            Require(instance is Window, "Only a window can be closed");
+            Find.WindowStack.TryRemove((Window)instance);
+        }
+        Emit("invoked", new { type = type.FullName, method = method.Name, option = option?.Label });
     }
 
     /// <summary>
@@ -279,14 +286,7 @@ public static partial class Actions
             {
                 var info = type.GetField(field.Name, BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
                 Require(info != null, $"{type.Name} has no field {field.Name}");
-                object value = field.Value.ValueKind switch
-                {
-                    JsonValueKind.True or JsonValueKind.False => field.Value.GetBoolean(),
-                    JsonValueKind.Number => field.Value.GetInt32(),
-                    _ when typeof(Def).IsAssignableFrom(info.FieldType) => GenDefDatabase.GetDef(info.FieldType, field.Value.GetString()),
-                    _ => field.Value.GetString(),
-                };
-                info.SetValue(info.IsStatic ? null : designator, value);
+                info.SetValue(info.IsStatic ? null : designator, ConvertValue(field.Value, info.FieldType));
             }
         IntVec3 cell;
         if (Str(request, "at") is { } at)
@@ -314,10 +314,14 @@ public static partial class Actions
         var counts = new Dictionary<string, int>();
         var areas = new Dictionary<string, int>();
         var designations = new Dictionary<string, int>();
+        var windows = new Dictionary<string, int>();
         var request = File.Exists(Environment.GetEnvironmentVariable("MPLIVETEST_REQUEST") ?? "") ? Request() : default;
         if (Current.Game != null && Find.Maps.Count > 0)
         {
             var map = Find.Maps.First();
+            if (request.ValueKind == JsonValueKind.Object && request.TryGetProperty("windows", out var types))
+                foreach (var type in types.EnumerateArray().Select(t => t.GetString()))
+                    windows[type] = Find.WindowStack.Windows.Count(w => w.GetType().FullName == type);
             if (request.ValueKind == JsonValueKind.Object && request.TryGetProperty("count", out var defs))
                 foreach (var def in defs.EnumerateArray().Select(d => d.GetString()))
                     counts[def] = map.listerThings.AllThings.Count(t => t.def.defName == def);
@@ -336,6 +340,8 @@ public static partial class Actions
                 {
                     id, spawned = thing?.Spawned ?? false, holder = thing?.ParentHolder?.ToString(),
                     saved = thing == null || thing is Pawn ? null : Scribe.saver.DebugOutputFor(thing),
+                    style = thing is Pawn { story: not null } pawn
+                        ? $"{pawn.story.hairDef?.defName} {pawn.story.HairColor} {pawn.style?.beardDef?.defName}" : null,
                 };
             }
         var tick = Current.Game == null ? -1 : Find.TickManager.TicksGame;
@@ -343,6 +349,6 @@ public static partial class Actions
             .OrderBy(p => p.thingIDNumber)
             .Select(p => $"{p.LabelShort}: {p.CurJobDef?.defName ?? "none"}{(p.Drafted ? " drafted" : "")}{(p.WorkTypeIsDisabled(WorkTypeDefOf.Construction) ? " cannot-construct" : "")}")
             .ToArray();
-        Emit("inspected", new { tick, things, counts, areas, designations, colonists });
+        Emit("inspected", new { tick, things, counts, areas, designations, windows, colonists });
     }
 }

@@ -37,9 +37,9 @@ lists 1.6 only; their load folders run the 1.6 assemblies on 1.7, and their suit
 
 DLC is what the mod itself requires; a tester without it cannot run that suite. "(load)" suites check that compat
 initializes for the mod and patches it without errors, because the patch has nothing a test can press here yet:
-Vanilla Furniture Expanded's bin slider is a field watched while the gizmo is drawn, Vanilla Hair Expanded's window
-opens at a styling station, Vanilla Fishing Expanded's menu needs a fishing zone on water, and Vanilla Events
-Expanded's synced choices are in event letters and debug tools.
+Vanilla Fishing Expanded's menu needs a fishing zone on water, and Vanilla Events Expanded's synced choices are in
+event letters and debug tools. The vanilla-furniture-expanded and vanilla-hair-expanded suites change a field while
+its gizmo or window draws, so they need both game windows visible.
 
 | # | Mod | Subscribers | 1.7 | DLC | Source | Compat patch | Suite |
 |---|---|---|---|---|---|---|---|
@@ -48,7 +48,7 @@ Expanded's synced choices are in event letters and debug tools.
 | 3 | Pick Up And Haul | 1,778,050 | no |  | [GitHub](https://github.com/Mehni/PickUpAndHaul) | `PickupAndHaul.cs` | waiting: no 1.7 tag |
 | 4 | Allow Tool | 1,386,479 | port | | [1.7 port, PR #66](https://github.com/UnlimitedHugs/RimworldAllowTool/pull/66) | `AllowTool.cs` | allow-tool |
 | 5 | Humanoid Alien Races | 1,132,232 | yes |  | [GitHub](https://github.com/erdelf/AlienRaces) | `AlienRace.cs` | humanoid-alien-races (load) |
-| 6 | Vanilla Furniture Expanded | 1,120,493 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFurnitureExpanded) | `VanillaFurnitureExpanded.cs` || vanilla-furniture-expanded (load) |
+| 6 | Vanilla Furniture Expanded | 1,120,493 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFurnitureExpanded) | `VanillaFurnitureExpanded.cs` || vanilla-furniture-expanded |
 | 7 | Common Sense | 1,095,128 | yes |  | [GitHub](https://github.com/catgirlfighter/RimWorld_CommonSense) | `CommonSense.cs` | common-sense |
 | 8 | Smarter Construction | 1,026,930 | yes |  | [GitHub](https://github.com/dhultgren/rimworld-smarter-construction) | `SmarterConstruction.cs` | smarter-construction |
 | 9 | Dubs Mint Menus | 1,022,941 | yes |  | [GitHub](https://github.com/Dubwise56/Dubs-Mint-Menus) | `DubsMintMenu.cs` | dubs-mint-menus (load) |
@@ -61,7 +61,7 @@ Expanded's synced choices are in event letters and debug tools.
 | 16 | Vanilla Fishing Expanded | 814,250 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFishingExpanded) | `VanillaFishingExpanded.cs` || vanilla-fishing-expanded (load) |
 | 17 | Vehicle Framework | 799,264 | yes |  | [GitHub](https://github.com/SmashPhil/Vehicle-Framework) | `VehicleFramework.cs` |  |
 | 18 | Hospitality | 765,303 | no |  | Workshop only | `Hospitality.cs` | waiting: no 1.7 tag |
-| 19 | Vanilla Hair Expanded | 711,924 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaHairExpanded) | `VanillaHairExpanded.cs` || vanilla-hair-expanded (load) |
+| 19 | Vanilla Hair Expanded | 711,924 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaHairExpanded) | `VanillaHairExpanded.cs` || vanilla-hair-expanded |
 | 20 | Dubs Bad Hygiene | 664,879 | yes |  | [GitHub](https://github.com/Dubwise56/Dubs-Bad-Hygiene) | `BadHygiene.cs` | dubs-bad-hygiene |
 | 21 | Vanilla Traits Expanded | 659,774 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaTraitsExpanded) | `VanillaTraitsExpanded.cs` |  |
 | 22 | Dubs Mint Minimap | 656,410 | yes |  | [GitHub](https://github.com/Dubwise56/Dubs-Mint-Minimap) | `DubsMintMinimap.cs` |  |

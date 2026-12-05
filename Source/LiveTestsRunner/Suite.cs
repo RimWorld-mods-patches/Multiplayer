@@ -45,6 +45,12 @@ internal abstract class SuiteBase(Peer host, Peer client, CancellationToken ct)
             result.Evidence = await work();
             result.Status = "PASS";
         }
+        catch (CaseBlocked e)
+        {
+            result.Status = "BLOCKED";
+            result.Detail = e.Message;
+            throw new CaseBlocked($"{id} blocked: {e.Message}");
+        }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             result.Status = "FAIL";

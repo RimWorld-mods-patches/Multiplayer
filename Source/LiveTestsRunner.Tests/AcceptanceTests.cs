@@ -85,4 +85,13 @@ public class AcceptanceTests
         report.LogErrors.Add(new LogError("client", "ERROR other", null));
         Assert.That(report.Status, Is.EqualTo("FAIL"));
     }
+
+    [Test]
+    public void ABlockedBatchIsBlockedUnlessSomethingFailed()
+    {
+        var report = new Report { RunDir = "", Cases = [], Environment = [], Evidence = [], Blocked = "no OnGUI" };
+        Assert.That(report.Status, Is.EqualTo("BLOCKED"));
+        report.LogErrors.Add(new LogError("client", "ERROR other", null));
+        Assert.That(report.Status, Is.EqualTo("FAIL"));
+    }
 }

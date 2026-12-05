@@ -111,7 +111,13 @@ areas and designations, on both peers. A sync patch that is missing changes only
 fails. A case that needs a DLC names it (`new(name, run, Dlc.Royalty)`); when that DLC is not loaded on both
 peers, because it is not installed or `--dlc` left it out, the case is reported as **BLOCKED** without running, and
 the run can still pass. Mods often use a DLC for only part of their features, so the gate is per case, not per
-suite. A later case that relies on what a DLC case set up must name the same DLC. [COMPAT-COVERAGE.md](COMPAT-COVERAGE.md) ranks the patched mods by popularity and lists the suites and what
+suite. A later case that relies on what a DLC case set up must name the same DLC.
+
+Some compat patches watch a field only while a gizmo or window draws: its prefix starts watching, a slider or list
+changes the field, its postfix sends the change. A `Live: gui` request runs in a real OnGUI event, draws the gizmo
+(a window is drawn by the game) and changes the field in a postfix that runs before every other postfix, where the
+slider would have changed it. RimWorld 1.7 runs no OnGUI for a covered or minimized game window, so such a case needs
+both game windows visible; otherwise it is **BLOCKED**, the cases after it are not run, and the runner exits with 4. [COMPAT-COVERAGE.md](COMPAT-COVERAGE.md) ranks the patched mods by popularity and lists the suites and what
 they found.
 
 **What it changes, and how that is undone.** Profiles, saves and logs stay in the work directory. In the game's
@@ -126,7 +132,7 @@ points where the journal says; a parked folder is never restored over a new one.
 [known-issues.json](known-issues.json), which reports it as a known issue instead. Delete an entry once its bug is
 fixed, so a regression fails again.
 
-Exit codes: 0 pass, 1 failure, 2 setup problem, 3 interrupted. Current 1.7 builds ignore `-logFile` and log to
+Exit codes: 0 pass, 1 failure, 2 setup problem, 3 interrupted, 4 blocked (a case could not run on this machine). Current 1.7 builds ignore `-logFile` and log to
 stdout, which the runner captures into `<role>.log`.
 
 The Python scripts (`session.py`, `run_suite.py`) are the earlier harness. They remain only because the trace
