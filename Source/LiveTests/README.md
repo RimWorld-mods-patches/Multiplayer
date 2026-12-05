@@ -19,6 +19,9 @@ scenarios need Ideology/Anomaly; unavailable DLC is reported as **BLOCKED**, nev
 as a passing ritual test. Fresh-connection catch-up verifies replay of the pawn/map
 fixtures after a complete disconnect and new connection with a new server player ID.
 
+Labelled long events (connecting, hosting, join points) run without waiting for their loading window to be
+drawn, because RimWorld 1.7's engine does not repaint a covered window; see [FINDINGS.md](FINDINGS.md).
+
 Actions exposed to RIMAPI are parameterless static debug actions. Hosting/joining
 and snapshots are local. Fixture mutations go through registered Multiplayer sync
 methods, with a guard that rejects execution outside synchronized commands.

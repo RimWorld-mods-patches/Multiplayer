@@ -65,28 +65,49 @@ internal sealed partial class Peer : IDisposable
 
     public void Launch(GameInstall game, string runDir, string username, bool quickTest)
     {
-        var info = new ProcessStartInfo(game.Executable)
-        {
-            WorkingDirectory = runDir, UseShellExecute = false,
-            RedirectStandardOutput = true, RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
-        };
-        info.ArgumentList.Add("-savedatafolder=" + Profile);
-        // Current 1.7 builds ignore -logFile and log to stdout, which is captured below; older ones write here.
-        info.ArgumentList.Add("-logFile");
-        info.ArgumentList.Add(Path.ChangeExtension(LogPath, ".engine.log"));
-        info.ArgumentList.Add("-username=" + username);
-        if (quickTest) info.ArgumentList.Add("-quicktest");
-        info.Environment["SteamAppId"] = GameInstall.SteamAppId;
+        // Current 1.7 builds ignore -logFile and log to stdout, so stdout becomes the log; older builds write here.
+        string[] args =
+        [
+            "-savedatafolder=" + Profile, "-logFile", Path.ChangeExtension(LogPath, ".engine.log"), "-username=" + username,
+            .. quickTest ? new[] { "-quicktest" } : []
+        ];
         File.WriteAllText(Path.Combine(runDir, "steam_appid.txt"), GameInstall.SteamAppId);
-        logWriter = new StreamWriter(new FileStream(LogPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete),
-            new UTF8Encoding(false)) { AutoFlush = true };
+        ProcessStartInfo info;
+        if (OperatingSystem.IsWindows())
+        {
+            info = new ProcessStartInfo(game.Executable)
+            {
+                RedirectStandardOutput = true, RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
+            };
+            foreach (var arg in args) info.ArgumentList.Add(arg);
+            logWriter = new StreamWriter(new FileStream(LogPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete),
+                new UTF8Encoding(false)) { AutoFlush = true };
+        }
+        else
+        {
+            // The shell points stdout at the log and execs the game under the same PID, so the log keeps
+            // filling after the runner exits (--keep-open) or dies; a pipe would close with the runner.
+            info = new ProcessStartInfo("/bin/sh");
+            foreach (var arg in new[] { "-c", "exec \"$0\" \"$@\" >\"$MPLIVETEST_LOG\" 2>&1", game.Executable }.Concat(args))
+                info.ArgumentList.Add(arg);
+            info.Environment["MPLIVETEST_LOG"] = LogPath;
+        }
+        info.WorkingDirectory = runDir;
+        info.UseShellExecute = false;
+        info.Environment["SteamAppId"] = GameInstall.SteamAppId;
         process = new Process { StartInfo = info };
-        process.OutputDataReceived += (_, e) => WriteLogLine(e.Data);
-        process.ErrorDataReceived += (_, e) => WriteLogLine(e.Data);
+        if (logWriter != null)
+        {
+            process.OutputDataReceived += (_, e) => WriteLogLine(e.Data);
+            process.ErrorDataReceived += (_, e) => WriteLogLine(e.Data);
+        }
         if (!process.Start()) throw new SetupException("Could not start " + game.Executable);
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
+        if (logWriter != null)
+        {
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+        }
         processEntry = new JournalEntry(EntryKind.Process, game.Executable, Pid: process.Id,
             StartTicks: Processes.StartTicks(process));
         journal.Add(processEntry);

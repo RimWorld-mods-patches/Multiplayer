@@ -183,6 +183,8 @@ internal sealed class Run(Options options, string workDir, Journal journal)
                     ["harmony"] = ModFolder.Read(Path.Combine(game.ModsDir, harmonyFolder))?.Version ?? harmonyFolder,
                     ["rimapi"] = rimApi.Version,
                     ["runner"] = Program.Version,
+                    // The test mod's LongEventDisplayPatch; players' games still wait for the loading window.
+                    ["long_events"] = "run without waiting for the loading window",
                 },
             };
 
