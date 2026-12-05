@@ -17,7 +17,8 @@ Both come from the same window: `Rejoiner.DoRejoin` switches the client to `Clie
 as playing until `ServerPlayingState.HandleRejoin` moves it to loading. Packets in that window, such as the latencies
 broadcast every second through `SendToPlaying`, are logged and dropped. Dropping player-list packets is harmless:
 `ServerLoadingState` sends the full list after the world data. Both messages are listed in `known-issues.json`. The
-code is the same on upstream `codex/rimworld-1.7-runtime-fixes` and `dev`.
+code is the same on upstream `codex/rimworld-1.7-runtime-fixes` and `dev`. Reported upstream as
+[rwmt/Multiplayer#1015](https://github.com/rwmt/Multiplayer/issues/1015).
 
 Reproduce with MP12: host a disposable game, connect a peer, create a production
 join point, then invoke `Rejoiner.DoRejoin` on the remote peer. Cursor updates

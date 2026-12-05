@@ -2,11 +2,11 @@
   {
     "id": "rejoin-cursor-packets",
     "pattern": "MpServerLog Error: No handler for packet Server_Cursor in state ClientLoading",
-    "description": "Cursor packets reach a rejoining client while it is loading (Source/LiveTests/FINDINGS.md)"
+    "description": "Cursor packets reach a rejoining client while it is loading (rwmt/Multiplayer#1015)"
   },
   {
     "id": "rejoin-playerlist-packets",
     "pattern": "MpServerLog Error: No handler for packet Server_PlayerList in state ClientLoading",
-    "description": "Player-list updates (likely the per-second latencies) reach a rejoining client in the same window as the cursor packets; harmless, the full list is resent after the world data (Source/LiveTests/FINDINGS.md)"
+    "description": "Player-list updates (likely the per-second latencies) reach a rejoining client in the same window as the cursor packets; harmless, the full list is resent after the world data (rwmt/Multiplayer#1015)"
   }
 ]
