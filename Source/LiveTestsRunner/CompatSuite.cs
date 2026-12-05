@@ -31,6 +31,9 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     public static readonly ModRequirement HugsLib = new("unlimitedhugs.hugslib", "HugsLib",
         "1.7 port: https://github.com/UnlimitedHugs/RimworldHugsLib/pull/118");
 
+    public static readonly ModRequirement VanillaExpandedFramework = new("oskarpotocki.vanillafactionsexpanded.core",
+        "Vanilla Expanded Framework", "https://github.com/Vanilla-Expanded/VanillaExpandedFramework");
+
     private List<CaseResult>? cases;
     private List<ModCase>? modCases;
 
@@ -77,11 +80,14 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     /// <summary>Spawns forbidden items.</summary>
     protected Task<JsonNode> SpawnForbidden(params (string Name, string Def)[] things) => Spawn(false, things, forbidden: true);
 
-    private async Task<JsonNode> Spawn(bool frame, (string Name, string Def)[] things, bool forbidden = false)
+    /// <summary>Spawns buildings, each with a charged battery next to it; they are powered once the game runs.</summary>
+    protected Task<JsonNode> SpawnPowered(params (string Name, string Def)[] things) => Spawn(false, things, powered: true);
+
+    private async Task<JsonNode> Spawn(bool frame, (string Name, string Def)[] things, bool forbidden = false, bool powered = false)
     {
         foreach (var (name, def) in things)
             await host.RequestAsync("spawn", "spawned",
-                new JsonObject { ["name"] = name, ["def"] = def, ["frame"] = frame, ["forbidden"] = forbidden }, ct);
+                new JsonObject { ["name"] = name, ["def"] = def, ["frame"] = frame, ["forbidden"] = forbidden, ["powered"] = powered }, ct);
         return Arr(await WaitInspect(i => things.All(x => Spawned(i, x.Name))));
     }
 
@@ -136,6 +142,10 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
             await host.InvokeAsync("pause", ct);
         }
     }
+
+    /// <summary>As RunUntil, with the condition on the named things' saved XML.</summary>
+    protected Task<JsonObject[]> RunUntilThings(Func<Dictionary<string, XElement>, bool> condition, int timeoutSeconds = 120) =>
+        RunUntil(i => condition(Saved(i)), timeoutSeconds: timeoutSeconds);
 
     /// <summary>
     /// Waits until both peers are healthy and report identical named things, thing counts, areas and designations,

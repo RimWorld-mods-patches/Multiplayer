@@ -9,8 +9,7 @@ internal sealed class VanillaExpandedFrameworkSuite(Peer hostPeer, Peer clientPe
     public static readonly SuiteDefinition Definition = new(
         "vanilla-expanded-framework", "Vanilla Expanded Framework pipe system buttons",
         [
-            new("oskarpotocki.vanillafactionsexpanded.core", "Vanilla Expanded Framework",
-                "https://github.com/Vanilla-Expanded/VanillaExpandedFramework"),
+            VanillaExpandedFramework,
             new("vanillaexpanded.vchemfuele", "Vanilla Chemfuel Expanded",
                 "https://github.com/Vanilla-Expanded/VanillaChemfuelExpanded"),
             Compat,
@@ -20,7 +19,7 @@ internal sealed class VanillaExpandedFrameworkSuite(Peer hostPeer, Peer clientPe
     private const string Storage = "PipeSystem.CompResourceStorage", Converter = "PipeSystem.CompConvertToThing";
 
     protected override string Prefix => "VEF";
-    protected override string[] CompatFor => ["oskarpotocki.vanillafactionsexpanded.core"];
+    protected override string[] CompatFor => [VanillaExpandedFramework.PackageId];
 
     protected override IEnumerable<ModCase> ModCases() =>
     [

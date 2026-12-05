@@ -67,7 +67,7 @@ public static partial class Actions
         var name = Str(request, "name");
         var def = DefDatabase<ThingDef>.GetNamedSilentFail(Str(request, "def") ?? "");
         Require(name != null && def != null, $"Unknown def {Str(request, "def")}; is its mod loaded?");
-        SpawnNamed(name, def.defName, Flag(request, "frame"), Flag(request, "forbidden"));
+        SpawnNamed(name, def.defName, Flag(request, "frame"), Flag(request, "forbidden"), Flag(request, "powered"));
     }
 
     /// <summary>Spawns a pawn of "kind" without a faction near the colony, unconscious from anesthetic when "downed".</summary>
@@ -96,7 +96,7 @@ public static partial class Actions
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void SpawnNamed(string name, string defName, bool frame, bool forbidden)
+    public static void SpawnNamed(string name, string defName, bool frame, bool forbidden, bool powered)
     {
         Require(MP.ExecutingCmds, "Spawning must be synchronized");
         Require(!Named.ids.ContainsKey(name), $"{name} already exists");
@@ -129,8 +129,24 @@ public static partial class Actions
         if (thing.def.CanHaveFaction) thing.SetFaction(Faction.OfPlayer);
         thing = GenSpawn.Spawn(thing, cell, map, Rot4.North);
         if (forbidden) thing.SetForbidden(true, warnOnFail: false);
+        if (powered) PowerFromBattery(thing, map);
         Named.ids[name] = thing.thingIDNumber;
         Emit("spawned", new { name, id = thing.thingIDNumber, def = defName });
+    }
+
+    // A charged battery in connection range: the building connects to it on its own, as when built next to one. Power
+    // nets are rebuilt on the next tick, so the building is powered only once the game runs.
+    private static void PowerFromBattery(Thing thing, Map map)
+    {
+        Require(thing.TryGetComp<CompPowerTrader>() != null, $"{thing.def.defName} takes no power");
+        var def = ThingDefOf.Battery;
+        var cell = GenRadial.RadialCellsAround(thing.Position, 5, false)
+            .First(c => GenConstruct.CanPlaceBlueprintAt(def, c, Rot4.North, map, godMode: true).Accepted
+                && GenAdj.OccupiedRect(c, Rot4.North, def.Size).All(o => o.Standable(map) && !o.Fogged(map)));
+        var battery = ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null);
+        battery.SetFaction(Faction.OfPlayer);
+        battery = GenSpawn.Spawn(battery, cell, map, Rot4.North);
+        battery.TryGetComp<CompPowerBattery>().SetStoredEnergyPct(1f);
     }
 
     /// <summary>
@@ -188,11 +204,15 @@ public static partial class Actions
         }
         else
         {
+            // Selected, as when a player clicks it: some mods act on the selection rather than on the thing.
+            Find.Selector.ClearSelection();
+            Find.Selector.Select(thing, playSound: false, forceDesignatorDeselect: false);
             var label = Str(request, "label_key").Translate().ToString();
             var gizmos = thing.GetGizmos().OfType<Command>().ToList();
             command = gizmos.FirstOrDefault(c => c.Label == label);
             Require(command != null, $"{name} has no button labelled \"{label}\"; it has: {string.Join(", ", gizmos.Select(c => c.Label))}");
         }
+        Require(!command.Disabled, $"{command.Label} is disabled: {command.disabledReason}");
         switch (command)
         {
             case Command_Toggle toggle: toggle.toggleAction(); break;

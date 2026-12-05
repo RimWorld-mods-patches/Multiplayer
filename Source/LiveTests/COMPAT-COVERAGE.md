@@ -30,10 +30,16 @@ Storage Framework, Hospitality, QualityBuilder, RunAndGun and Blueprints. HugsLi
 assemblies), which their suites run against through `--mod`. The others wait for 1.7 releases; unofficial
 continuations use other package IDs, which compat does not patch.
 
+Vanilla Furniture Expanded and Vanilla Hair Expanded are tagged 1.7 on the Workshop, but their GitHub `About.xml` still
+lists 1.6 only; their load folders run the 1.6 assemblies on 1.7, and their suites use those through `--mod`.
+
 ## Top 60
 
 DLC is what the mod itself requires; a tester without it cannot run that suite. "(load)" suites check that compat
-initializes for the mod and patches it without errors, because the patch has nothing a test can press here.
+initializes for the mod and patches it without errors, because the patch has nothing a test can press here yet:
+Vanilla Furniture Expanded's bin slider is a field watched while the gizmo is drawn, Vanilla Hair Expanded's window
+opens at a styling station, Vanilla Fishing Expanded's menu needs a fishing zone on water, and Vanilla Events
+Expanded's synced choices are in event letters and debug tools.
 
 | # | Mod | Subscribers | 1.7 | DLC | Source | Compat patch | Suite |
 |---|---|---|---|---|---|---|---|
@@ -42,20 +48,20 @@ initializes for the mod and patches it without errors, because the patch has not
 | 3 | Pick Up And Haul | 1,778,050 | no |  | [GitHub](https://github.com/Mehni/PickUpAndHaul) | `PickupAndHaul.cs` | waiting: no 1.7 tag |
 | 4 | Allow Tool | 1,386,479 | port | | [1.7 port, PR #66](https://github.com/UnlimitedHugs/RimworldAllowTool/pull/66) | `AllowTool.cs` | allow-tool |
 | 5 | Humanoid Alien Races | 1,132,232 | yes |  | [GitHub](https://github.com/erdelf/AlienRaces) | `AlienRace.cs` | humanoid-alien-races (load) |
-| 6 | Vanilla Furniture Expanded | 1,120,493 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFurnitureExpanded) | `VanillaFurnitureExpanded.cs` |  |
+| 6 | Vanilla Furniture Expanded | 1,120,493 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFurnitureExpanded) | `VanillaFurnitureExpanded.cs` || vanilla-furniture-expanded (load) |
 | 7 | Common Sense | 1,095,128 | yes |  | [GitHub](https://github.com/catgirlfighter/RimWorld_CommonSense) | `CommonSense.cs` | common-sense |
 | 8 | Smarter Construction | 1,026,930 | yes |  | [GitHub](https://github.com/dhultgren/rimworld-smarter-construction) | `SmarterConstruction.cs` | smarter-construction |
 | 9 | Dubs Mint Menus | 1,022,941 | yes |  | [GitHub](https://github.com/Dubwise56/Dubs-Mint-Menus) | `DubsMintMenu.cs` | dubs-mint-menus (load) |
 | 10 | Simple sidearms | 970,601 | no |  | [GitHub](https://github.com/PeteTimesSix/SimpleSidearms) | `SimpleSidearms.cs` | waiting: no 1.7 tag |
 | 11 | Adaptive Storage Framework | 942,149 | no |  | [GitHub](https://github.com/bbradson/Adaptive-Storage-Framework) | `AdaptiveStorageFramework.cs` | waiting: no 1.7 tag |
 | 12 | Vanilla Furniture Expanded - Farming | 917,821 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFurnitureExpanded-Farming) | `VanillaFurnitureExpandedFarming.cs` |  |
-| 13 | Vanilla Furniture Expanded - Security | 905,573 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFurnitureExpanded-Security) | `VanillaFurnitureExpandedSecurity.cs` |  |
+| 13 | Vanilla Furniture Expanded - Security | 905,573 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFurnitureExpanded-Security) | `VanillaFurnitureExpandedSecurity.cs` || vfe-security |
 | 14 | Vanilla Furniture Expanded - Power | 898,576 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFurnitureExpanded-Power) | `VanillaFurnitureExpandedPower.cs` |  |
-| 15 | Vanilla Events Expanded | 837,252 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaEventsExpanded) | `VanillaEventsExpanded.cs` |  |
-| 16 | Vanilla Fishing Expanded | 814,250 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFishingExpanded) | `VanillaFishingExpanded.cs` |  |
+| 15 | Vanilla Events Expanded | 837,252 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaEventsExpanded) | `VanillaEventsExpanded.cs` || vanilla-events-expanded (load) |
+| 16 | Vanilla Fishing Expanded | 814,250 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFishingExpanded) | `VanillaFishingExpanded.cs` || vanilla-fishing-expanded (load) |
 | 17 | Vehicle Framework | 799,264 | yes |  | [GitHub](https://github.com/SmashPhil/Vehicle-Framework) | `VehicleFramework.cs` |  |
 | 18 | Hospitality | 765,303 | no |  | Workshop only | `Hospitality.cs` | waiting: no 1.7 tag |
-| 19 | Vanilla Hair Expanded | 711,924 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaHairExpanded) | `VanillaHairExpanded.cs` |  |
+| 19 | Vanilla Hair Expanded | 711,924 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaHairExpanded) | `VanillaHairExpanded.cs` || vanilla-hair-expanded (load) |
 | 20 | Dubs Bad Hygiene | 664,879 | yes |  | [GitHub](https://github.com/Dubwise56/Dubs-Bad-Hygiene) | `BadHygiene.cs` | dubs-bad-hygiene |
 | 21 | Vanilla Traits Expanded | 659,774 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaTraitsExpanded) | `VanillaTraitsExpanded.cs` |  |
 | 22 | Dubs Mint Minimap | 656,410 | yes |  | [GitHub](https://github.com/Dubwise56/Dubs-Mint-Minimap) | `DubsMintMinimap.cs` |  |
@@ -107,6 +113,7 @@ Against the mods' current 1.7 builds, on 2026-12-05:
 | vanilla-expanded-framework | The animal draft gizmo moved out of the `Pawn.GetGizmos` postfix, so compat threw while patching it; the toggle itself stayed synced through Multiplayer's `Drafted` setter | `b0c4aa0` |
 | rpg-style-inventory | Dropping from the gear tab threw a NullReferenceException on every peer: the tab built by the sync worker has no `cachedPawn` | `8224f7d` |
 | allow-tool | Compat failed to load against the 1.7 port: the newer compiler captures the finish-off closure differently. AT06 then uses the finish-off menu option; with compat's registration removed it fails, because Multiplayer's own job sync loses the melee verb | `738a5ab` |
+| vfe-security | Deploy and submerge moved only the presser's concealed barrier: compat's prefix did the transition itself and skipped the method body, where Multiplayer's sync is. Compat also logged an error looking for the turret attack prefix, which the 1.7 build made a postfix | `fb31a4e` |
 
 ## Adding a suite
 

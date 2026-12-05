@@ -11,18 +11,30 @@ internal static class Suites
         // Most popular first; see Source/LiveTests/COMPAT-COVERAGE.md.
         LoadOnlySuite.Define("hugslib", "HugsLib; compat only guards its map-init long event", "HUGS", CompatSuite.HugsLib),
         VanillaExpandedFrameworkSuite.Definition,
+        AllowToolSuite.Definition,
         LoadOnlySuite.Define("humanoid-alien-races", "Humanoid Alien Races; its styling-station patch needs a race mod", "HAR",
             new("erdelf.humanoidalienraces", "Humanoid Alien Races", "https://github.com/erdelf/AlienRaces")),
-        AllowToolSuite.Definition,
+        LoadOnlySuite.Define("vanilla-furniture-expanded", "Vanilla Furniture Expanded; its bin cleanup slider is drawn, not pressed",
+            "VFE", Ve("vanillaexpanded.vfecore", "Vanilla Furniture Expanded", "VanillaFurnitureExpanded"), CompatSuite.VanillaExpandedFramework),
         CommonSenseSuite.Definition,
         SmarterConstructionSuite.Definition,
         LoadOnlySuite.Define("dubs-mint-menus", "Dubs Mint Menus; compat hands it Multiplayer's sync methods", "DMM",
             new("dubwise.dubsmintmenus", "Dubs Mint Menus", "https://github.com/Dubwise56/Dubs-Mint-Menus")),
+        VfeSecuritySuite.Definition,
+        LoadOnlySuite.Define("vanilla-events-expanded", "Vanilla Events Expanded; its synced choices are in letters and debug tools",
+            "VEE", Ve("vanillaexpanded.vee", "Vanilla Events Expanded", "VanillaEventsExpanded"), CompatSuite.VanillaExpandedFramework),
+        LoadOnlySuite.Define("vanilla-fishing-expanded", "Vanilla Fishing Expanded; its fish size menu needs a fishing zone",
+            "VCEF", Ve("vanillaexpanded.vcef", "Vanilla Fishing Expanded", "VanillaFishingExpanded"), CompatSuite.VanillaExpandedFramework),
+        LoadOnlySuite.Define("vanilla-hair-expanded", "Vanilla Hair Expanded; its hairstyle window opens at a styling station",
+            "VHE", Ve("vanillaexpanded.vhe", "Vanilla Hair Expanded", "VanillaHairExpanded"), CompatSuite.VanillaExpandedFramework),
         DubsBadHygieneSuite.Definition,
         RpgStyleInventorySuite.Definition,
         LoadOnlySuite.Define("designator-shapes", "Designator Shapes; its undo history is per player", "DS",
             new("merthsoft.designatorshapes", "Designator Shapes", "https://github.com/merthsoft/designator-shapes")),
     ];
+
+    private static ModRequirement Ve(string packageId, string name, string repository) =>
+        new(packageId, name, "https://github.com/Vanilla-Expanded/" + repository);
 
     public static SuiteDefinition Get(string name) =>
         All.FirstOrDefault(s => s.Name == name)

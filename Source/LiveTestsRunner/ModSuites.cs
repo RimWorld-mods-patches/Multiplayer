@@ -172,8 +172,10 @@ internal sealed class AllowToolSuite(Peer hostPeer, Peer clientPeer, Cancellatio
 internal sealed class LoadOnlySuite(Peer hostPeer, Peer clientPeer, CancellationToken token, string prefix, string packageId)
     : CompatSuite(hostPeer, clientPeer, token)
 {
-    public static SuiteDefinition Define(string name, string description, string prefix, ModRequirement mod) =>
-        new(name, description + " (loads and patches only)", [mod, Compat], (h, c, t) => new LoadOnlySuite(h, c, t, prefix, mod.PackageId));
+    /// <param name="dependencies">Mods it needs loaded before it.</param>
+    public static SuiteDefinition Define(string name, string description, string prefix, ModRequirement mod, params ModRequirement[] dependencies) =>
+        new(name, description + " (loads and patches only)", [.. dependencies, mod, Compat],
+            (h, c, t) => new LoadOnlySuite(h, c, t, prefix, mod.PackageId));
 
     protected override string Prefix => prefix;
     protected override string[] CompatFor => [packageId];
