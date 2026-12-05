@@ -108,7 +108,10 @@ while patching. Its own cases then use the test mod's generic actions (`GenericC
 request to a file, because debug actions take no arguments. A case presses a button, calls a mod method or uses a
 designator on one peer, as a player would, then compares everything the named things save, plus thing counts,
 areas and designations, on both peers. A sync patch that is missing changes only the presser's game, and the case
-fails. [COMPAT-COVERAGE.md](COMPAT-COVERAGE.md) ranks the patched mods by popularity and lists the suites and what
+fails. A case that needs a DLC names it (`new(name, run, Dlc.Royalty)`); when that DLC is not loaded on both
+peers, because it is not installed or `--dlc` left it out, the case is reported as **BLOCKED** without running, and
+the run can still pass. Mods often use a DLC for only part of their features, so the gate is per case, not per
+suite. A later case that relies on what a DLC case set up must name the same DLC. [COMPAT-COVERAGE.md](COMPAT-COVERAGE.md) ranks the patched mods by popularity and lists the suites and what
 they found.
 
 **What it changes, and how that is undone.** Profiles, saves and logs stay in the work directory. In the game's

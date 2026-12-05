@@ -30,10 +30,15 @@ internal abstract class SuiteBase(Peer host, Peer client, CancellationToken ct)
 
     protected CaseResult Case(string id) => Cases.First(c => c.Id == id);
 
-    protected async Task Step(string id, Func<Task<JsonNode>> work)
+    protected async Task Step(string id, Func<Task<JsonNode>> work, params Dlc[] needs)
     {
         var result = Case(id);
         Console.Write($"{id} {result.Name} ... ");
+        if (await Blocked(result, needs))
+        {
+            Console.WriteLine("BLOCKED");
+            return;
+        }
         var watch = Stopwatch.StartNew();
         try
         {
@@ -51,6 +56,18 @@ internal abstract class SuiteBase(Peer host, Peer client, CancellationToken ct)
             result.Seconds = Math.Round(watch.Elapsed.TotalSeconds, 1);
             Console.WriteLine($"{(result.Status == "NOT RUN" ? "INTERRUPTED" : result.Status)} {result.Seconds}s");
         }
+    }
+
+    /// <summary>Marks the case BLOCKED, without running it, when a DLC it needs is not active on both peers.</summary>
+    protected async Task<bool> Blocked(CaseResult result, Dlc[] needs)
+    {
+        if (needs.Length == 0) return false;
+        var missing = needs.Except(DlcGate.Active(await host.SnapshotAsync(ct)).Intersect(DlcGate.Active(await client.SnapshotAsync(ct))))
+            .ToList();
+        if (missing.Count == 0) return false;
+        result.Status = "BLOCKED";
+        result.Detail = DlcGate.Detail(missing);
+        return true;
     }
 
     protected async Task<JsonNode> Connect()
@@ -148,13 +165,12 @@ internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToke
         await Step("MP07", TimeControl);
         await Step("MP08", GeneratePawn);
 
-        var features = (await WaitPair())[0];
-        foreach (var (id, flag, dlc) in new[] { ("MP09", "ideology", "Ideology"), ("MP10", "anomaly", "Anomaly") })
+        foreach (var (id, dlc) in new[] { ("MP09", Dlc.Ideology), ("MP10", Dlc.Anomaly) })
         {
             var result = Case(id);
-            var active = (bool?)features[flag] == true;
-            result.Status = active ? "NOT IMPLEMENTED" : "BLOCKED";
-            result.Detail = active ? "the full ritual fixture is not written yet" : $"needs {dlc}, which is not active";
+            if (await Blocked(result, [dlc])) continue;
+            result.Status = "NOT IMPLEMENTED";
+            result.Detail = "the full ritual fixture is not written yet";
         }
         await Step("MP16", async () => Arr(await Both(p => p.EventAsync("ritual hooks", "ritual_hooks_checked", ct))));
         await Step("MP11", SaveReload);

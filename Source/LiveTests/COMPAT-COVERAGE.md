@@ -114,4 +114,5 @@ A suite is a class in `Source/LiveTestsRunner` (see `ModSuites.cs`) registered i
 it needs, and its cases use the test mod's generic actions: spawn a building or a frame, name a colonist or its
 apparel, press a button, call a mod method from the interface, use a designator, run the game, and compare
 everything the named things save on both peers. Pressing on one peer and comparing both is what makes a missing
-sync patch fail: without it, only the presser's game changes.
+sync patch fail: without it, only the presser's game changes. A case for a DLC-only feature passes the DLC as its
+last argument, so it is BLOCKED instead of failing on a game without it.

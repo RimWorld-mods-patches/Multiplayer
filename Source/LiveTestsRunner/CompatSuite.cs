@@ -10,8 +10,12 @@ internal sealed record ModRequirement(string PackageId, string Name, string Sour
 internal sealed record SuiteDefinition(string Name, string Description, ModRequirement[] Mods,
     Func<Peer, Peer, CancellationToken, SuiteBase> Create);
 
-/// <summary>A case of a compatibility suite: its name and what it does.</summary>
-internal sealed record ModCase(string Name, Func<Task<JsonNode>> Run);
+/// <summary>
+/// A case of a compatibility suite: its name, what it does, and the DLC it needs. Without one of them active the case is
+/// BLOCKED rather than run, and the run can still pass. A later case that uses what a DLC case set up must name that
+/// DLC too.
+/// </summary>
+internal sealed record ModCase(string Name, Func<Task<JsonNode>> Run, params Dlc[] Needs);
 
 /// <summary>
 /// Multiplayer Compatibility against one mod. Every suite starts by joining and checking that compat initialized for
@@ -51,7 +55,7 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     public override async Task RunAsync()
     {
         for (var i = 0; i < AllCases.Count; i++)
-            await Step(Cases[i].Id, AllCases[i].Run);
+            await Step(Cases[i].Id, AllCases[i].Run, AllCases[i].Needs);
     }
 
     private Task<JsonNode> CompatInitialized()

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Multiplayer.LiveTestsRunner;
 using NUnit.Framework;
 
@@ -75,5 +76,20 @@ public class SuiteTests
         Assert.That(Suites.All.Select(s => s.Name), Is.Unique);
         foreach (var suite in Suites.All.Where(s => s != Suites.Core))
             Assert.That(suite.Mods.Select(m => m.PackageId), Does.Contain(CompatSuite.Compat.PackageId), suite.Name);
+    }
+
+    [Test]
+    public void ActiveDlcComesFromTheSnapshotAndIgnoresUnknownNames()
+    {
+        var snapshot = new JsonObject { ["dlc"] = new JsonArray("Royalty", "Biotech", "SomeFutureDlc") };
+        Assert.That(DlcGate.Active(snapshot), Is.EqualTo(new[] { Dlc.Royalty, Dlc.Biotech }));
+        Assert.That(DlcGate.Active(new JsonObject()), Is.Empty);
+    }
+
+    [Test]
+    public void BlockedDetailNamesEveryMissingDlc()
+    {
+        Assert.That(DlcGate.Detail([Dlc.Royalty]), Is.EqualTo("needs Royalty, which is not loaded"));
+        Assert.That(DlcGate.Detail([Dlc.Royalty, Dlc.Biotech]), Is.EqualTo("needs Royalty and Biotech, which are not loaded"));
     }
 }
