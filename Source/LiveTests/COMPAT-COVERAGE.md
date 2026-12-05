@@ -39,7 +39,14 @@ DLC is what the mod itself requires; a tester without it cannot run that suite. 
 initializes for the mod and patches it without errors, because the patch has nothing a test can press here yet:
 Vanilla Fishing Expanded's menu needs a fishing zone on water, and Vanilla Events Expanded's synced choices are in
 event letters and debug tools. The vanilla-furniture-expanded and vanilla-hair-expanded suites change a field while
-its gizmo or window draws, so they need both game windows visible.
+its gizmo or window draws, so they need both game windows visible, as do vfe-pirates, vfe-factory and
+vqe-the-generator.
+
+Beyond the top 60, vfe-insectoids-2 (#68) switches a hive's insect from the client, and vqe-the-generator (#87) moves
+a genetron's maintenance slider in its tuning window. vfe-factory covers Vanilla Expanded Framework's production
+overclock window through VFE Factory's smelter, on the factory floor it needs. Each of these and vfe-pirates fails
+with its compat sync removed, with the client changed and the host not. The framework's ability autocast toggle and
+hire dialog have no case yet: no mod found uses the first, and the second needs a hireable faction and a comms console.
 
 | # | Mod | Subscribers | 1.7 | DLC | Source | Compat patch | Suite |
 |---|---|---|---|---|---|---|---|
@@ -75,7 +82,7 @@ its gizmo or window draws, so they need both game windows visible.
 | 30 | QualityBuilder | 526,088 | no |  | Workshop only | `QualityBuilder.cs` | waiting: no 1.7 tag |
 | 31 | Vanilla Factions Expanded - Settlers | 504,054 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFactionsExpanded-Settlers) | `VanillaFactionsSettlers.cs` |  |
 | 32 | Vanilla Factions Expanded - Pirates | 482,819 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaFactionsExpanded-Pirates) | `VanillaFactionsPirates.cs` |  |
-| 33 | Vanilla Plants Expanded - More Plants | 466,944 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaPlantsExpanded-MorePlants) | `VanillaPlantsMorePlants.cs` |  |
+| 33 | Vanilla Plants Expanded - More Plants | 466,944 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaPlantsExpanded-MorePlants) | `VanillaPlantsMorePlants.cs` || vfe-pirates |
 | 34 | Misc. Training | 465,989 | yes |  | Workshop only | `MiscTraining.cs` |  |
 | 35 | Vanilla Animals Expanded — Endangered | 458,087 | yes |  | [GitHub](https://github.com/Vanilla-Expanded/VanillaAnimalsExpanded-Endangered) | `VanillaAnimalsEndangered.cs` |  |
 | 36 | RunAndGun | 456,028 | no |  | [GitHub](https://github.com/rheirman/RunAndGun) | `RunandGun.cs` | waiting: no 1.7 tag |

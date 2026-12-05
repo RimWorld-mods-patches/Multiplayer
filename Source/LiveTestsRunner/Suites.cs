@@ -11,6 +11,8 @@ internal static class Suites
         // Most popular first; see Source/LiveTests/COMPAT-COVERAGE.md.
         LoadOnlySuite.Define("hugslib", "HugsLib; compat only guards its map-init long event", "HUGS", CompatSuite.HugsLib),
         VanillaExpandedFrameworkSuite.Definition,
+        // The framework's production buildings, which no compat patch of its own covers.
+        VfeFactorySuite.Definition,
         AllowToolSuite.Definition,
         LoadOnlySuite.Define("humanoid-alien-races", "Humanoid Alien Races; its styling-station patch needs a race mod", "HAR",
             new("erdelf.humanoidalienraces", "Humanoid Alien Races", "https://github.com/erdelf/AlienRaces")),
@@ -27,6 +29,9 @@ internal static class Suites
         VanillaHairExpandedSuite.Definition,
         DubsBadHygieneSuite.Definition,
         RpgStyleInventorySuite.Definition,
+        VfePiratesSuite.Definition,
+        Insectoids2Suite.Definition,
+        TheGeneratorSuite.Definition,
         LoadOnlySuite.Define("designator-shapes", "Designator Shapes; its undo history is per player", "DS",
             new("merthsoft.designatorshapes", "Designator Shapes", "https://github.com/merthsoft/designator-shapes")),
     ];

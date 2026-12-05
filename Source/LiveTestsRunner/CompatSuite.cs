@@ -90,11 +90,18 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     /// <summary>Spawns buildings, each with a charged battery next to it; they are powered once the game runs.</summary>
     protected Task<JsonNode> SpawnPowered(params (string Name, string Def)[] things) => Spawn(false, things, powered: true);
 
-    private async Task<JsonNode> Spawn(bool frame, (string Name, string Def)[] things, bool forbidden = false, bool powered = false)
+    /// <summary>Spawns a building on a floor laid first, for buildings that need one, such as factory floor.</summary>
+    protected Task<JsonNode> SpawnOnFloor(string floor, bool powered, params (string Name, string Def)[] things) =>
+        Spawn(false, things, powered: powered, floor: floor);
+
+    private async Task<JsonNode> Spawn(bool frame, (string Name, string Def)[] things, bool forbidden = false, bool powered = false,
+        string? floor = null)
     {
         foreach (var (name, def) in things)
-            await host.RequestAsync("spawn", "spawned",
-                new JsonObject { ["name"] = name, ["def"] = def, ["frame"] = frame, ["forbidden"] = forbidden, ["powered"] = powered }, ct);
+            await host.RequestAsync("spawn", "spawned", new JsonObject
+            {
+                ["name"] = name, ["def"] = def, ["frame"] = frame, ["forbidden"] = forbidden, ["powered"] = powered, ["floor"] = floor,
+            }, ct);
         return Arr(await WaitInspect(i => things.All(x => Spawned(i, x.Name))));
     }
 
@@ -105,6 +112,14 @@ internal abstract class CompatSuite(Peer hostPeer, Peer clientPeer, Cancellation
     /// <summary>Presses the gizmo labelled with the translation of a key.</summary>
     protected Task PressLabel(Peer peer, string thing, string labelKey) =>
         peer.RequestAsync("press", "pressed", new JsonObject { ["thing"] = thing, ["label_key"] = labelKey }, ct);
+
+    /// <summary>Finishes research projects on both peers.</summary>
+    protected async Task<JsonNode> Research(params string[] projects)
+    {
+        foreach (var project in projects)
+            await host.RequestAsync("research", "researched", new JsonObject { ["research"] = new JsonArray(project) }, ct);
+        return Arr(await WaitInspect());
+    }
 
     /// <summary>Gives a name to an existing thing on both peers: "colonist", or "apparel" worn by another named thing.</summary>
     protected async Task<JsonNode> Name(string name, string pick, string? of = null)

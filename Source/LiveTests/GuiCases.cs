@@ -170,6 +170,9 @@ public static partial class Actions
 
     private static object ConvertValue(JsonElement value, Type type) => value.ValueKind switch
     {
+        // [r, g, b, a]
+        JsonValueKind.Array when type == typeof(Color) =>
+            new Color(value[0].GetSingle(), value[1].GetSingle(), value[2].GetSingle(), value[3].GetSingle()),
         JsonValueKind.True or JsonValueKind.False => value.GetBoolean(),
         JsonValueKind.Number when type == typeof(float) => value.GetSingle(),
         JsonValueKind.Number when type == typeof(double) => value.GetDouble(),
@@ -194,7 +197,9 @@ public static partial class Actions
             return byType;
         }
         var label = labelKey.Translate().ToString();
-        var command = gizmos.OfType<Command>().FirstOrDefault(c => c.Label == label);
+        // A label with an argument, such as a percentage, matches on its text before the argument.
+        var argument = label.IndexOf("{0}", StringComparison.Ordinal);
+        var command = gizmos.OfType<Command>().FirstOrDefault(c => argument < 0 ? c.Label == label : c.Label.StartsWith(label.Substring(0, argument)));
         Require(command != null, $"{thing.def.defName} has no button labelled \"{label}\"; it has: "
             + string.Join(", ", gizmos.OfType<Command>().Select(c => c.Label)));
         return command;

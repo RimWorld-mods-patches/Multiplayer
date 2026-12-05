@@ -67,7 +67,8 @@ public static partial class Actions
         var name = Str(request, "name");
         var def = DefDatabase<ThingDef>.GetNamedSilentFail(Str(request, "def") ?? "");
         Require(name != null && def != null, $"Unknown def {Str(request, "def")}; is its mod loaded?");
-        SpawnNamed(name, def.defName, Flag(request, "frame"), Flag(request, "forbidden"), Flag(request, "powered"));
+        Require(Str(request, "floor") is not { } floor || DefDatabase<TerrainDef>.GetNamedSilentFail(floor) != null, $"Unknown floor {Str(request, "floor")}");
+        SpawnNamed(name, def.defName, Flag(request, "frame"), Flag(request, "forbidden"), Flag(request, "powered"), Str(request, "floor"));
     }
 
     /// <summary>Spawns a pawn of "kind" without a faction near the colony, unconscious from anesthetic when "downed".</summary>
@@ -96,7 +97,7 @@ public static partial class Actions
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void SpawnNamed(string name, string defName, bool frame, bool forbidden, bool powered)
+    public static void SpawnNamed(string name, string defName, bool frame, bool forbidden, bool powered, string floor)
     {
         Require(MP.ExecutingCmds, "Spawning must be synchronized");
         Require(!Named.ids.ContainsKey(name), $"{name} already exists");
@@ -104,13 +105,24 @@ public static partial class Actions
         var map = Find.Maps.First();
         // Deterministic search from the centre: this runs inside a synchronized command on every peer.
         var item = def.category == ThingCategory.Item;
+        var flooring = floor == null ? null : DefDatabase<TerrainDef>.GetNamed(floor);
         var cell = GenRadial.RadialCellsAround(map.Center, 40, true)
             .First(c => item
                 ? c.Standable(map) && !c.Fogged(map) && c.GetFirstItem(map) == null && c.GetEdifice(map) == null
-                : GenConstruct.CanPlaceBlueprintAt(def, c, Rot4.North, map, godMode: true).Accepted
-                    && GenAdj.OccupiedRect(c, Rot4.North, def.Size).ExpandedBy(1).All(o => o.InBounds(map) && o.Standable(map) && !o.Fogged(map))
+                // With a floor to lay, the ground itself may not take the building yet.
+                : (flooring != null || GenConstruct.CanPlaceBlueprintAt(def, c, Rot4.North, map, godMode: true).Accepted)
+                    && GenAdj.OccupiedRect(c, Rot4.North, def.Size).ExpandedBy(1).All(o => o.InBounds(map) && o.Standable(map) && !o.Fogged(map)
+                        && (flooring == null || o.GetFirstItem(map) == null && o.GetEdifice(map) == null))
                     // Colonists must be able to walk there, for cases where they work on it.
                     && map.reachability.CanReachColony(c));
+        if (flooring != null)
+        {
+            // The floor a player would build first, such as the factory floor some production buildings need.
+            foreach (var c in GenAdj.OccupiedRect(cell, Rot4.North, def.Size).ExpandedBy(1))
+                map.terrainGrid.SetTerrain(c, flooring);
+            var placeable = GenConstruct.CanPlaceBlueprintAt(def, cell, Rot4.North, map, godMode: true);
+            Require(placeable.Accepted, $"{def.defName} cannot stand on {floor} at {cell}: {placeable.Reason}");
+        }
         var stuff = def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null;
         Thing thing;
         if (frame)
@@ -147,6 +159,25 @@ public static partial class Actions
         battery.SetFaction(Faction.OfPlayer);
         battery = GenSpawn.Spawn(battery, cell, map, Rot4.North);
         battery.TryGetComp<CompPowerBattery>().SetStoredEnergyPct(1f);
+    }
+
+    /// <summary>Finishes the research projects in "research" on every peer, as the research screen's dev button does.</summary>
+    [DebugAction(Category, "Live: research", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+    public static void ResearchRequest()
+    {
+        foreach (var name in Request().GetProperty("research").EnumerateArray().Select(r => r.GetString()))
+        {
+            Require(DefDatabase<ResearchProjectDef>.GetNamedSilentFail(name) != null, $"Unknown research {name}; is its mod loaded?");
+            FinishResearch(name);
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static void FinishResearch(string name)
+    {
+        Require(MP.ExecutingCmds, "Research must be synchronized");
+        Find.ResearchManager.FinishProject(DefDatabase<ResearchProjectDef>.GetNamed(name), doCompletionDialog: false);
+        Emit("researched", new { research = name });
     }
 
     /// <summary>
@@ -226,14 +257,14 @@ public static partial class Actions
         var request = Request();
         var type = GenTypes.GetTypeInAnyAssembly(Str(request, "type"));
         Require(type != null, $"No type {Str(request, "type")}; is its mod loaded?");
-        var args = request.TryGetProperty("args", out var a)
-            ? a.EnumerateArray().Select(x => (object)NamedThing(x.GetString())).ToArray()
-            : Array.Empty<object>();
-        var method = type.GetMethod(Str(request, "method"), BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic,
-            null, args.Select(x => x.GetType()).ToArray(), null)
-            ?? type.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
-                .FirstOrDefault(m => m.Name == Str(request, "method") && m.GetParameters().Length == args.Length);
-        Require(method != null, $"No {type.Name}.{Str(request, "method")} taking {args.Length} arguments");
+        // Arguments are names of things, or of defs where the parameter takes a def.
+        var names = request.TryGetProperty("args", out var a) ? a.EnumerateArray().Select(x => x.GetString()).ToArray() : Array.Empty<string>();
+        var method = type.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            .Where(m => m.Name == Str(request, "method") && m.GetParameters().Length == names.Length)
+            .OrderBy(m => m.DeclaringType == type ? 0 : 1).FirstOrDefault();
+        Require(method != null, $"No {type.Name}.{Str(request, "method")} taking {names.Length} arguments");
+        var args = method.GetParameters().Select((p, i) => typeof(Def).IsAssignableFrom(p.ParameterType)
+            ? GenDefDatabase.GetDef(p.ParameterType, names[i]) : (object)NamedThing(names[i])).ToArray();
         if (Str(request, "select") is { } selected)
         {
             Find.Selector.ClearSelection();
@@ -243,6 +274,9 @@ public static partial class Actions
         var instance = method.IsStatic ? null
             : on == "window" ? Find.WindowStack.Windows.FirstOrDefault(w => w.GetType() == type)
                 ?? throw new InvalidOperationException($"No {type.Name} window is open")
+            // A comp's method is called on the named thing's comp of that type.
+            : on != null && typeof(ThingComp).IsAssignableFrom(type) ? (NamedThing(on) as ThingWithComps)?.AllComps.FirstOrDefault(c => type.IsInstanceOfType(c))
+                ?? throw new InvalidOperationException($"{on} has no {type.Name}")
             : on != null ? NamedThing(on)
             : request.TryGetProperty("new", out var n) && n.GetBoolean() ? Activator.CreateInstance(type, nonPublic: true)
             : throw new InvalidOperationException($"{type.Name}.{method.Name} needs an instance; pass \"new\": true or \"on\"");

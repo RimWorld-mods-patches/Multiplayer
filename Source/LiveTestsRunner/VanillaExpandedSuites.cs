@@ -146,3 +146,143 @@ internal sealed class VanillaHairExpandedSuite(Peer hostPeer, Peer clientPeer, C
         }),
     ];
 }
+
+/// <summary>
+/// VFE Pirates: the warcasket customization window, which a colonist's entombing job opens on every peer. Compat sends
+/// colour changes made while it draws, and the accept.
+/// </summary>
+internal sealed class VfePiratesSuite(Peer hostPeer, Peer clientPeer, CancellationToken token) : CompatSuite(hostPeer, clientPeer, token)
+{
+    public static readonly SuiteDefinition Definition = new("vfe-pirates", "Vanilla Factions Expanded - Pirates warcasket window",
+        [VanillaExpandedFramework, VanillaExpanded("oskarpotocki.vfe.pirates", "Vanilla Factions Expanded - Pirates",
+            "VanillaFactionsExpanded-Pirates"), Compat],
+        (h, c, t) => new VfePiratesSuite(h, c, t));
+
+    private const string Dialog = "VFEPirates.Buildings.Dialog_WarcasketCustomization";
+
+    protected override string Prefix => "VFEP";
+    protected override string[] CompatFor => ["oskarpotocki.vfe.pirates"];
+    protected override string[] Windows => [Dialog];
+
+    private static bool Open(JsonObject inspected) => Count(inspected, "windows", Dialog) == 1;
+    private static XElement Foundry(JsonObject inspected) => XElement.Parse((string)inspected["things"]!["foundry"]!["saved"]!);
+    private static string? Helmet(JsonObject inspected) => Value(Foundry(inspected), "colorHelmet");
+
+    protected override IEnumerable<ModCase> ModCases() =>
+    [
+        new("Warcasket research, a powered foundry and a colonist who can fight", async () =>
+        {
+            var research = await Research("VFEP_Warcaskets");
+            var foundry = await SpawnPowered(("foundry", "VFEP_WarcasketFoundry"));
+            var colonist = await Name("colonist", "fighter");
+            await RunUntil(i => Value(Foundry(i), "powerOn") == null);
+            return new JsonObject { ["research"] = research, ["foundry"] = foundry, ["colonist"] = colonist };
+        }),
+        // The order is a job, which Multiplayer syncs; the colonist walks to the foundry, and the entombing job opens
+        // the window inside the simulation, so on both peers.
+        new("Client orders the colonist entombed; the window opens on both peers", async () =>
+        {
+            await Invoke(client, "VFEPirates.Building_WarcasketFoundry", "GetFloatMenuOptions", args: ["colonist"],
+                on: "foundry", chooseOption: true, optionKey: "VFEPirates.EntombInWarcasket");
+            var running = await RunUntil(Open, timeoutSeconds: 180);
+            return new JsonObject { ["running"] = Arr(running), ["paused"] = Arr(await WaitInspect(Open)) };
+        }),
+        new("Client paints the helmet red while the window draws", async () =>
+            (JsonNode)(await GuiWindow(client, Dialog, "project.colorHelmet", new JsonArray(1f, 0f, 0f, 1f))).DeepClone()),
+        // Accept closes the window and hands the project to the foundry, which saves it.
+        new("Client accepts; both foundries keep the red helmet", async () =>
+        {
+            await Invoke(client, Dialog, "OnAcceptKeyPressed", on: "window");
+            var both = await WaitInspect(i => !Open(i) && Helmet(i) == "RGBA(1.000, 0.000, 0.000, 1.000)");
+            return Arr(both);
+        }),
+    ];
+}
+
+/// <summary>VQE The Generator: the steam tuning window, opened by a genetron's button, whose slider compat watches.</summary>
+internal sealed class TheGeneratorSuite(Peer hostPeer, Peer clientPeer, CancellationToken token) : CompatSuite(hostPeer, clientPeer, token)
+{
+    public static readonly SuiteDefinition Definition = new("vqe-the-generator", "Vanilla Quests Expanded - The Generator tuning window",
+        [VanillaExpandedFramework, VanillaExpanded("vanillaquestsexpanded.generator", "Vanilla Quests Expanded - The Generator",
+            "VanillaQuestsExpanded-TheGenerator"), Compat],
+        (h, c, t) => new TheGeneratorSuite(h, c, t));
+
+    private const string Tuning = "VanillaQuestsExpandedTheGenerator.Window_SteamTuning";
+
+    protected override string Prefix => "VQEG";
+    protected override string[] CompatFor => ["vanillaquestsexpanded.generator"];
+
+    private static string? Maintenance(XElement genetron) => Value(genetron, "maintenanceMultiplier");
+
+    protected override IEnumerable<ModCase> ModCases() =>
+    [
+        new("Synchronized steam genetron", () => Spawn(("genetron", "VQE_Genetron_SteamPowered"))),
+        // The button opens the window on the clicker's game only, as in play; compat syncs the slider's field.
+        new("Client opens steam tuning and moves the maintenance slider", async () =>
+        {
+            await PressLabel(client, "genetron", "VQE_GenetronSteamTuning");
+            var set = await GuiWindow(client, Tuning, "building.maintenanceMultiplier", 1.5f);
+            return new JsonObject { ["set"] = set.DeepClone(), ["both"] = Arr(await WaitThings(t => Maintenance(t["genetron"]) == "1.5")) };
+        }),
+        new("Save/reload keeps the setting", () => SaveReloadKeeps(("genetron", "maintenanceMultiplier"))),
+    ];
+}
+
+/// <summary>VFE Insectoids 2: choosing which insect an artificial hive breeds.</summary>
+internal sealed class Insectoids2Suite(Peer hostPeer, Peer clientPeer, CancellationToken token) : CompatSuite(hostPeer, clientPeer, token)
+{
+    public static readonly SuiteDefinition Definition = new("vfe-insectoids-2", "Vanilla Factions Expanded - Insectoids 2 hive insect choice",
+        [VanillaExpandedFramework, VanillaExpanded("oskarpotocki.vfe.insectoid2", "Vanilla Factions Expanded - Insectoids 2",
+            "VanillaFactionsExpanded-Insectoids2"), Compat],
+        (h, c, t) => new Insectoids2Suite(h, c, t));
+
+    protected override string Prefix => "VFEI";
+    protected override string[] CompatFor => ["oskarpotocki.vfe.insectoid2"];
+
+    private static string? Kind(XElement hive) => Value(hive, "chosenKind");
+
+    protected override IEnumerable<ModCase> ModCases() =>
+    [
+        new("Synchronized sorne hive", () => Spawn(("hive", "VFEI2_ArtificialSorneHive"))),
+        // The hive gizmo's menu calls ChangePawnKind; the harness calls it from the interface, as that menu does.
+        new("Client switches the hive to megapedes", async () =>
+        {
+            var target = Kind((await Things())["hive"]) == "VFEI2_Megapede" ? "Megaspider" : "VFEI2_Megapede";
+            await Invoke(client, "VFEInsectoids.CompHive", "ChangePawnKind", args: [target], on: "hive");
+            return Arr(await WaitThings(t => Kind(t["hive"]) == target));
+        }),
+        new("Save/reload keeps the choice", () => SaveReloadKeeps(("hive", "chosenKind"))),
+    ];
+}
+
+/// <summary>
+/// Vanilla Expanded Framework's production buildings, through VFE Factory: the overclock window, whose slider compat
+/// watches while it draws.
+/// </summary>
+internal sealed class VfeFactorySuite(Peer hostPeer, Peer clientPeer, CancellationToken token) : CompatSuite(hostPeer, clientPeer, token)
+{
+    public static readonly SuiteDefinition Definition = new("vfe-factory", "Vanilla Expanded Framework production overclock, through VFE Factory",
+        [VanillaExpandedFramework, VanillaExpanded("vanillaexpanded.vfefactory", "Vanilla Furniture Expanded - Factory",
+            "VanillaFurnitureExpanded-Factory"), Compat],
+        (h, c, t) => new VfeFactorySuite(h, c, t));
+
+    private const string Overclock = "PipeSystem.Window_Overclock";
+
+    protected override string Prefix => "VEFP";
+    // The overclock patch is the framework's; Factory itself has no compat patch.
+    protected override string[] CompatFor => [VanillaExpandedFramework.PackageId];
+
+    private static string? Multiplier(XElement smelter) => Value(smelter, "overclockMultiplier");
+
+    protected override IEnumerable<ModCase> ModCases() =>
+    [
+        new("Synchronized automated smelter on factory floor", () => SpawnOnFloor("VFEF_FactoryFloor", false, ("smelter", "VFEFactory_AutomatedSmelter"))),
+        new("Client opens overclock and moves the slider to 150%", async () =>
+        {
+            await PressLabel(client, "smelter", "VFEFactory_Overclock");
+            var set = await GuiWindow(client, Overclock, "building.overclockMultiplier", 1.5f);
+            return new JsonObject { ["set"] = set.DeepClone(), ["both"] = Arr(await WaitThings(t => Multiplier(t["smelter"]) == "1.5")) };
+        }),
+        new("Save/reload keeps the overclock", () => SaveReloadKeeps(("smelter", "overclockMultiplier"))),
+    ];
+}
