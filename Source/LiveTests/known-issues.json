@@ -1,0 +1,7 @@
+[
+  {
+    "id": "rejoin-cursor-packets",
+    "pattern": "MpServerLog Error: No handler for packet Server_Cursor in state ClientLoading",
+    "description": "Cursor packets reach a rejoining client while it is loading (Source/LiveTests/FINDINGS.md)"
+  }
+]

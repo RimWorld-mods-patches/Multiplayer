@@ -1,16 +1,16 @@
 # API-driven Multiplayer live tests
 
-This is a separate test mod and Python runner for native RimWorld **1.7**.
+This is a separate test mod and runner for native RimWorld **1.7** on Windows and macOS.
 It is not part of the distributed Multiplayer mod or the ordinary solution build.
-The current experimental RIMAPI and debug-actions builds are supplied as inputs;
-these tools do not rebuild or port them. Docker and Python 3 are required.
+Released RIMAPI and RIMAPI Debug Actions builds drive the games over HTTP; the runner
+downloads pinned versions of both.
 
 See [live-test findings](FINDINGS.md) for observed failures and the limits of the
 implemented assertions.
 
 ## Test plan and acceptance
 
-`cases.json` records implemented and planned coverage. The suite covers host/join,
+`Suite.cs` in the runner lists implemented and planned coverage. The suite covers host/join,
 synchronized fixtures and commands from either peer, stockpile cache/filter paths,
 time control, pawn generation/name hashes, join-point save/reload, client rejoin,
 independent map speeds/viewer counts, UI exception cleanup and desync detection.
@@ -26,13 +26,14 @@ Filter changes invoke Multiplayer's existing patched handler and wrapper seriali
 The fixture is a forbidden steel stack in a dedicated stockpile, with IDs and
 sequence state stored in a scribed GameComponent.
 
-The runner freshly discovers each exact action using the shared skill's checked
-runner. It does not retry an uncertain mutation. Invocation success alone is
+The runner freshly discovers each exact action by name, category and assembly before
+invoking it. It does not retry an uncertain mutation. Invocation success alone is
 insufficient: fresh log events and matching state on both connected peers establish
 acceptance. The time test also requires the client's successful sync-opinion tick
-to advance. JSON reports retain the full evidence. A failing case stops the batch;
+to advance. `report.json` retains the full evidence. A failing case stops the batch;
 subsequent cases remain NOT RUN. Any ERROR/FATAL log message fails the run;
-`MpServerLog Error:` messages also fail it even when the engine prints them as INFO.
+`MpServerLog Error:` messages also fail it even when the engine prints them as INFO,
+unless they match a known issue (see below).
 
 The cache probe makes 101 calls to the game's real cached hidden-filter method
 and verifies object reuse. This covers the cache path behind the stockpile failure,
@@ -57,56 +58,59 @@ for the real desync detector to flag it. A successful full run therefore leaves
 the remote peer intentionally desynced; the host is paused. This is terminal test
 state, not an unexpected failure. Other cases reject any desync immediately.
 
-## Build and launch
+## Running it
 
-First build Multiplayer using the normal repository build process (this source targets 1.7 only).
-Stop any previous test pair before replacing its test DLL. Then build only this mod:
+`Source/LiveTestsRunner` is a self-contained console runner (`multiplayer-livetests`). It finds the game
+through Steam (or `--game`), downloads pinned RIMAPI, RIMAPI Debug Actions and, when no local copy exists,
+Harmony into a cache, links the mods into the game's `Mods` folder, launches both peers with throwaway profiles,
+runs the cases and writes `report.md`, `report.json` and `report.zip` under `results/` in a per-user folder
+(`~/Library/Application Support/multiplayer-livetests`, `%LOCALAPPDATA%\multiplayer-livetests`).
+
+**Downloads.** Every `integration` build attaches one runner per OS to the `integration-latest` release:
+`…-windows.exe`, `…-macos-apple-silicon.zip` and `…-macos-intel.zip` (a zip only to keep the executable bit).
+CI embeds the Multiplayer build and test mod from the same workflow run, because the test mod reflects into
+Multiplayer internals, plus Harmony and Debug Actions, which are marked `embed` in
+[pins.json](../LiveTestsRunner/pins.json). RIMAPI is GPL-3.0, so it is not redistributed and is downloaded on
+first run instead. The tester instructions are in the release notes
+([integration-notes.md](../../.github/workflows/integration-notes.md)). For a pull request, add the `live-tests`
+label: `pr-livetests.yml` then attaches the same downloads as workflow artifacts, rebuilt on every push while
+the label stays.
+
+**Your own build.** Build Multiplayer and the test mod (`dotnet build Source/LiveTests/LiveTests.csproj`, output
+in `artifacts/live-tests/mod`), publish the runner, then point it at both:
 
 ```sh
-sdk=$(python3 -c 'import json; print(json.load(open("global.json"))["sdk"]["version"])')
-docker run --rm -v "$PWD":/repo -v mpnuget:/root/.nuget/packages -w /repo \
-  "mcr.microsoft.com/dotnet/sdk:$sdk" dotnet build Source/LiveTests/LiveTests.csproj \
-  -c Release
-
-python3 Source/LiveTests/session.py launch \
-  --game "/path/to/RimWorld.app" \
-  --api-mod "/path/to/experimental/RIMAPI17" \
-  --companion-mod "/path/to/experimental/DebugActions17"
+dotnet publish Source/LiveTestsRunner -c Release -r osx-arm64 --self-contained \
+  -p:PublishSingleFile=true -p:PublishTrimmed=true -o artifacts/livetests-runner/osx-arm64
+artifacts/livetests-runner/osx-arm64/multiplayer-livetests --multiplayer "$PWD" \
+  --test-mod "$PWD/artifacts/live-tests/mod" --work-dir "$PWD/artifacts/livetests-work"
 ```
 
-Each API mod input must contain its metadata and existing `1.7/Assemblies` DLLs.
-The launcher reuses existing links to these inputs, or adds test-only links under
-the game's Mods directory. It refuses to replace another folder. Profiles enable
-only Harmony, Core, Multiplayer and the three test mods. Existing installed Harmony
-and Multiplayer must be discoverable by the game. Normal configs/saves are not used.
+`--keep-open` leaves both games running for inspection; `multiplayer-livetests cleanup` closes them and undoes
+the mod changes afterwards.
 
-Both profiles start **muted** (`volumeMaster=0` and all volume channels zero),
-with background execution enabled. The host quick-generates a colony; the client
-starts at the main menu. HTTP ports are 8767/8768, and the Multiplayer server binds
-only loopback UDP 30512. Every launch creates a fresh ignored artifact directory
-containing `.runtime` profiles, logs and `session.json` with exact process IDs.
+**What it changes, and how that is undone.** Profiles, saves and logs stay in the work directory. In the game's
+`Mods` folder it creates `zz-mplivetest-*` links, and it moves aside any *local* copy of a mod it links (a second
+local folder with the same package ID makes RimWorld log an error and load whichever it lists first; Workshop
+copies get a `_steam` ID and can stay). A local Harmony is used as-is. Each change is written to
+`state/journal.json` before it is made, and undone in reverse at the end of the run, on Ctrl+C, SIGTERM/SIGHUP
+or a closed console window, and otherwise by the next start or `cleanup`. A link is only removed while it still
+points where the journal says; a parked folder is never restored over a new one.
 
-## Run, report and stop
+**Log errors.** Any ERROR/FATAL line or `MpServerLog Error:` fails the run unless it matches a pattern in
+[known-issues.json](known-issues.json), which reports it as a known issue instead. Delete an entry once its bug is
+fixed, so a regression fails again.
 
-Use the session path printed by the launcher:
+Exit codes: 0 pass, 1 failure, 2 setup problem, 3 interrupted. Current 1.7 builds ignore `-logFile` and log to
+stdout, which the runner captures into `<role>.log`.
 
-```sh
-python3 Source/LiveTests/run_suite.py "/path/to/session.json" \
-  --skills-root "/path/to/rimworld-dev-skills"
+The Python scripts (`session.py`, `run_suite.py`) are the earlier harness. They remain only because the trace
+benchmark still imports them; new cases go into the runner's `Suite.cs`.
 
-python3 Source/LiveTests/session.py stop "/path/to/session.json"
-```
-
-The API driver bypasses proxies and uses localhost. It writes `report.md` and
-`report.json` beside the session. The games remain paused after the run for
-inspection (or intentionally desynced after the negative case). Stop checks that
-each PID still belongs to the recorded executable
-and savedata profile before signaling it. It never kills games by name.
-
-Run acceptance checks without starting the game:
+Run the runner's own checks without starting the game:
 
 ```sh
-python3 -m unittest discover -s Source/LiveTests -p 'test_*.py'
+dotnet test Source/LiveTestsRunner.Tests
 ```
 
 This suite needs native game processes and is intentionally separate from

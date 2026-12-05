@@ -9,6 +9,7 @@ incomplete, or incompatible.**
 |------------------------------------------------------|-----------------------------------------------------------------------------------------|
 | `Multiplayer-mod-integration.<date>+<commit>.zip`    | **Mod** — install into RimWorld. Enough to **host** or **join** in-game.                |
 | `Multiplayer-server-integration.<date>+<commit>.zip` | **Standalone server** (optional) — headless process only. Not a substitute for the mod. |
+| `Multiplayer-livetests-integration.<date>+<commit>-<os>` | **Live tests** (optional) — checks this build on your PC; see [Live tests](#live-tests) below. |
 
 Use matching `<date>+<commit>` on both when you use the server zip. Most groups only need the **mod**.
 
@@ -67,6 +68,25 @@ main menu).
 | Wrong version / won’t load                   | Update RimWorld to 1.7                                                                                                                                                                                                 |
 | Harmony / Multiplayer launch errors | Update Harmony 3; disable old Prepatcher builds that supply Harmony 2.4.x |
 | Players can’t join each other                | Same mod zip filename (`<date>+<commit>`) for everyone                                                                                                                                                                              |
+
+---
+
+## Live tests
+
+Optional: help test this build. One program starts two muted RimWorld 1.7 windows, connects them, runs the
+multiplayer scenarios for 5–10 minutes and writes a report. It uses whatever DLC you own, which covers cases we can't.
+Close RimWorld first; your saves, settings and mod list are not changed.
+
+1. Download the file for your computer from **Assets**:
+    - Windows: `…-windows.exe`. Double-click it; if SmartScreen warns, choose **More info → Run anyway**.
+    - Mac with Apple silicon (M1 or later): `…-macos-apple-silicon.zip`. Intel Mac: `…-macos-intel.zip`.
+      Double-click the zip, then double-click `multiplayer-livetests`. The first time, macOS blocks it: open
+      **System Settings → Privacy & Security**, choose **Open Anyway**, and start it again.
+2. Leave the two game windows alone until it prints `Result:`.
+3. It opens a prefilled GitHub issue link and the results folder. Submit the issue and drag `report.zip` into it.
+
+The first run downloads RIMAPI from GitHub, so it needs internet. A GOG or non-Steam install: run it from a terminal
+with `--game "<RimWorld folder>"`. `--help` lists the other options.
 
 ---
 

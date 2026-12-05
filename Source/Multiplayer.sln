@@ -17,6 +17,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SourceGen", "SourceGen\Sour
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ChatCommandContracts", "ChatCommandContracts\ChatCommandContracts.csproj", "{64FFAC22-1A74-492B-965E-7AA953F263C3}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LiveTestsRunner", "LiveTestsRunner\LiveTestsRunner.csproj", "{C8BB697B-5BA1-484C-A9FD-8247FE3070F1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LiveTestsRunner.Tests", "LiveTestsRunner.Tests\LiveTestsRunner.Tests.csproj", "{DFDDCB9C-9075-411A-8B3F-13B281F32C6A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -55,6 +59,14 @@ Global
 		{64FFAC22-1A74-492B-965E-7AA953F263C3}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{64FFAC22-1A74-492B-965E-7AA953F263C3}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{64FFAC22-1A74-492B-965E-7AA953F263C3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C8BB697B-5BA1-484C-A9FD-8247FE3070F1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C8BB697B-5BA1-484C-A9FD-8247FE3070F1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C8BB697B-5BA1-484C-A9FD-8247FE3070F1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C8BB697B-5BA1-484C-A9FD-8247FE3070F1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DFDDCB9C-9075-411A-8B3F-13B281F32C6A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DFDDCB9C-9075-411A-8B3F-13B281F32C6A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DFDDCB9C-9075-411A-8B3F-13B281F32C6A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DFDDCB9C-9075-411A-8B3F-13B281F32C6A}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

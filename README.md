@@ -38,10 +38,11 @@ for local validation and its limitations. Full host/join, reload/rejoin, stockpi
 filter/cache, and ritual scenarios still require live game testing.
 
 The [API-driven live test suite](Source/LiveTests/README.md) runs two muted native
-RimWorld 1.7 processes with isolated profiles and existing RIMAPI instrumentation.
-It automates host/join, synchronized actions, stockpile cache/filter checks and
-time control, then writes a report with evidence from both peers. It is separate
-from the metadata audit and does not use Computer Use.
+RimWorld 1.7 processes with isolated profiles, driven through RIMAPI. It automates
+host/join, synchronized actions, stockpile cache/filter checks, reload/rejoin and
+desync detection, then writes a report with evidence from both peers. Anyone can run
+it: download `Multiplayer-livetests-*.zip` for their OS from the `integration-latest`
+release and follow the README inside.
 
 ## Desync tracing modes
 

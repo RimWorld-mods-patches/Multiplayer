@@ -244,6 +244,13 @@ jobs:
         mkdir -p artifacts/mod/Multiplayer
         mv About/ 1.7/ Defs/ Languages/ Textures/ LoadFolders.xml artifacts/mod/Multiplayer/
 
+    - name: Package live tests
+      uses: ./.github/actions/package-livetests
+      with:
+        mod-dir: artifacts/mod/Multiplayer
+        stamp: ${{ steps.stamp.outputs.stamp }}
+        output-dir: artifacts/livetests-downloads
+
     - name: Create stamped zip archives
       run: |
         set -euo pipefail
@@ -288,4 +295,5 @@ jobs:
           --notes-file ".github/workflows/integration-notes.md" \
           --latest=true \
           "$MOD_ZIP" \
-          "$SERVER_ZIP"
+          "$SERVER_ZIP" \
+          artifacts/livetests-downloads/*
