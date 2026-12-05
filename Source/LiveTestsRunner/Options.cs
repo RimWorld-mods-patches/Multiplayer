@@ -10,6 +10,7 @@ internal sealed class Options
           multiplayer-livetests cleanup       undo what an interrupted run left behind
 
         Options:
+          --suite <name>         core (default), or vanilla-expanded with its mods passed through --mod
           --game <path>          RimWorld folder (default: found through Steam)
           --dlc <list>           all (default), none, or e.g. Royalty,Ideology
           --multiplayer <dir>    Multiplayer mod folder to test (default: the one built into this program)
@@ -24,6 +25,7 @@ internal sealed class Options
     public string Command { get; private set; } = "run";
     public string? Game { get; private set; }
     public string Dlc { get; private set; } = "all";
+    public string Suite { get; private set; } = "core";
     public string? Multiplayer { get; private set; }
     public string? TestMod { get; private set; }
     public List<string> Mods { get; } = [];
@@ -44,6 +46,11 @@ internal sealed class Options
                 case "run" or "cleanup" when i == 0: o.Command = args[i]; break;
                 case "--game": o.Game = Value(); break;
                 case "--dlc": o.Dlc = Value(); break;
+                case "--suite":
+                    o.Suite = Value().ToLowerInvariant();
+                    if (o.Suite is not ("core" or "vanilla-expanded"))
+                        throw new SetupException($"Unknown suite {o.Suite}. Suites: core, vanilla-expanded");
+                    break;
                 case "--multiplayer": o.Multiplayer = Value(); break;
                 case "--test-mod": o.TestMod = Value(); break;
                 case "--mod": o.Mods.Add(Value()); break;

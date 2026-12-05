@@ -92,6 +92,23 @@ artifacts/livetests-runner/osx-arm64/multiplayer-livetests --multiplayer "$PWD" 
 `--keep-open` leaves both games running for inspection; `multiplayer-livetests cleanup` closes them and undoes
 the mod changes afterwards.
 
+**Compatibility suites.** Without `--suite` the runner runs Multiplayer's own cases (`core`). Other suites check
+Multiplayer Compatibility against the mods it patches, and only run when asked for. They need those mods, passed
+as folders with `--mod` in load order; a folder is enough, so neither Steam nor a Workshop subscription is needed.
+`--mod` also works with `core`, to run Multiplayer's cases next to other mods.
+
+| Suite | Mods | Cases |
+|---|---|---|
+| `vanilla-expanded` | Vanilla Expanded Framework, Vanilla Chemfuel Expanded, Multiplayer Compatibility | VE01–VE06: pipe system buttons pressed on one peer must change both, and survive save/reload |
+
+```sh
+multiplayer-livetests --suite vanilla-expanded \
+  --mod <VanillaExpandedFramework> --mod <VanillaChemfuelExpanded> --mod <Multiplayer-Compatibility>
+```
+
+A case presses a button through its own delegate, as a click would, and then compares everything the buildings
+save on both peers, so a button whose sync patch is missing fails the case instead of changing one peer only.
+
 **What it changes, and how that is undone.** Profiles, saves and logs stay in the work directory. In the game's
 `Mods` folder it creates `zz-mplivetest-*` links, and it moves aside any *local* copy of a mod it links (a second
 local folder with the same package ID makes RimWorld log an error and load whichever it lists first; Workshop

@@ -138,6 +138,13 @@ internal sealed class Run(Options options, string workDir, Journal journal)
         var extraMods = options.Mods
             .Select(path => ModFolder.Read(FsLinks.Normalize(path)) ?? throw new SetupException($"--mod {path} is not a mod folder (no About/About.xml)."))
             .ToList();
+        if (options.Suite == "vanilla-expanded")
+        {
+            var missing = VanillaExpandedSuite.RequiredMods.Where(r => extraMods.All(m => m.PackageId != r.PackageId)).ToList();
+            if (missing.Count > 0)
+                throw new SetupException("The vanilla-expanded suite needs " + string.Join(", ", missing.Select(r => r.Name))
+                    + ". Pass each mod folder with --mod, in load order.");
+        }
         Peer.RequireFreeUdpPort(MultiplayerPort);
 
         using var http = new HttpClient();
@@ -181,6 +188,7 @@ internal sealed class Run(Options options, string workDir, Journal journal)
                 Environment = new JsonObject
                 {
                     ["multiplayer"] = $"{multiplayer.Name} {multiplayer.Version}".Trim(),
+                    ["suite"] = options.Suite,
                     ["os"] = $"{RuntimeInformation.OSDescription} {RuntimeInformation.OSArchitecture}",
                     ["game"] = game.Version,
                     ["dlc"] = dlc.Count == 0 ? "none" : string.Join(", ", dlc.Select(d => d.FolderName)),
@@ -202,7 +210,9 @@ internal sealed class Run(Options options, string workDir, Journal journal)
                 if (!peer.LogContains("[MP-LIVE] registered"))
                     throw new SetupException($"The test mod did not load in the {peer.Role} game. See {peer.LogPath}");
 
-            var suite = new Suite(host, client, ct);
+            SuiteBase suite = options.Suite == "vanilla-expanded"
+                ? new VanillaExpandedSuite(host, client, ct)
+                : new CoreSuite(host, client, ct);
             report.Cases.AddRange(suite.Cases);
             try
             {

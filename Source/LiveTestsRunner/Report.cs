@@ -122,7 +122,8 @@ internal sealed class Report
     /// <summary>A prefilled "new issue" link; the body stays well under browsers' URL limits.</summary>
     public string IssueUrl()
     {
-        var title = $"Live tests {Status}: {Environment["multiplayer"]} on {Environment["os"]}, DLC: {Environment["dlc"]}";
+        var suite = (string?)Environment["suite"] is { } name && name != "core" ? $" ({name})" : "";
+        var title = $"Live tests{suite} {Status}: {Environment["multiplayer"]} on {Environment["os"]}, DLC: {Environment["dlc"]}";
         var body = new StringBuilder()
             .AppendLine(CaseTable())
             .AppendLine(Error == null ? "" : "Stopped: " + Cell(Error))

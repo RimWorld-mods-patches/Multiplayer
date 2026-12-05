@@ -14,12 +14,105 @@ internal sealed class CaseResult(string id, string name)
 }
 
 /// <summary>
-/// The two-peer cases, run in order. A failure stops the batch; later cases stay NOT RUN. Invocation success
+/// A list of two-peer cases, run in order. A failure stops the batch; later cases stay NOT RUN. Invocation success
 /// alone never passes a case: fresh log events and matching state on both peers do.
 /// </summary>
-internal sealed class Suite(Peer host, Peer client, CancellationToken ct)
+internal abstract class SuiteBase(Peer host, Peer client, CancellationToken ct)
 {
-    public readonly List<CaseResult> Cases =
+    protected readonly Peer host = host, client = client;
+    protected readonly CancellationToken ct = ct;
+
+    public abstract List<CaseResult> Cases { get; }
+
+    public abstract Task RunAsync();
+
+    protected Peer[] Peers => [host, client];
+
+    protected CaseResult Case(string id) => Cases.First(c => c.Id == id);
+
+    protected async Task Step(string id, Func<Task<JsonNode>> work)
+    {
+        var result = Case(id);
+        Console.Write($"{id} {result.Name} ... ");
+        var watch = Stopwatch.StartNew();
+        try
+        {
+            result.Evidence = await work();
+            result.Status = "PASS";
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            result.Status = "FAIL";
+            result.Detail = e.Message;
+            throw new CaseFailure($"{id} failed: {e.Message}");
+        }
+        finally
+        {
+            result.Seconds = Math.Round(watch.Elapsed.TotalSeconds, 1);
+            Console.WriteLine($"{(result.Status == "NOT RUN" ? "INTERRUPTED" : result.Status)} {result.Seconds}s");
+        }
+    }
+
+    protected async Task<JsonNode> Connect()
+    {
+        await host.InvokeAsync("host", ct);
+        // Hosting is asynchronous: wait for the actual playing state before joining.
+        await Until(async () => (bool?)(await host.SnapshotAsync(ct))["connected"] == true, 60, "Host did not start");
+        await client.InvokeAsync("join", ct);
+        return Arr(await WaitPair());
+    }
+
+    protected async Task<JsonObject[]> WaitPair(Func<JsonObject[], bool>? condition = null, int timeoutSeconds = 60)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+        string? last = null;
+        while (true)
+        {
+            var pair = new[] { await host.SnapshotAsync(ct), await client.SnapshotAsync(ct) };
+            if (pair.Any(v => (bool?)v["desynced"] == true))
+                throw new CaseFailure("Desync detected: " + Acceptance.Show(pair));
+            try
+            {
+                Acceptance.AssertPair(pair);
+                if (condition == null || condition(pair)) return pair;
+                last = "condition not met: " + Acceptance.Show(pair);
+            }
+            catch (CaseFailure e)
+            {
+                last = e.Message;
+            }
+            if (DateTime.UtcNow >= deadline)
+                throw new TimeoutException("Peers did not converge: " + last);
+            await Task.Delay(500, ct);
+        }
+    }
+
+    protected async Task Until(Func<Task<bool>> probe, int timeoutSeconds, string failure)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+        while (!await probe())
+        {
+            if (DateTime.UtcNow >= deadline) throw new TimeoutException(failure);
+            await Task.Delay(500, ct);
+        }
+    }
+
+    protected async Task<JsonObject[]> Both(Func<Peer, Task<JsonObject>> work)
+    {
+        var results = new List<JsonObject>();
+        foreach (var peer in Peers) results.Add(await work(peer));
+        return results.ToArray();
+    }
+
+    protected static int I(JsonObject value, string key) => (int)value[key]!;
+
+    protected static JsonArray Arr(IEnumerable<JsonObject> values) => new(values.Select(v => (JsonNode)v.DeepClone()).ToArray());
+}
+
+/// <summary>Multiplayer's own cases; the default suite.</summary>
+internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToken token) : SuiteBase(hostPeer, clientPeer, token)
+{
+    public override List<CaseResult> Cases { get; } =
     [
         new("MP01", "Host and direct join"),
         new("MP02", "Synchronized stockpile fixture"),
@@ -40,11 +133,7 @@ internal sealed class Suite(Peer host, Peer client, CancellationToken ct)
         new("MP17", "Fresh connection replays commands since the join point"),
     ];
 
-    private Peer[] Peers => [host, client];
-
-    private CaseResult Case(string id) => Cases.First(c => c.Id == id);
-
-    public async Task RunAsync()
+    public override async Task RunAsync()
     {
         await Step("MP01", Connect);
         await Step("MP02", async () =>
@@ -75,38 +164,6 @@ internal sealed class Suite(Peer host, Peer client, CancellationToken ct)
         await Step("MP17", Reconnect);
         // Intentional divergence must be the final case: later pair checks would be meaningless.
         await Step("MP15", Desync);
-    }
-
-    private async Task Step(string id, Func<Task<JsonNode>> work)
-    {
-        var result = Case(id);
-        Console.Write($"{id} {result.Name} ... ");
-        var watch = Stopwatch.StartNew();
-        try
-        {
-            result.Evidence = await work();
-            result.Status = "PASS";
-        }
-        catch (Exception e) when (e is not OperationCanceledException)
-        {
-            result.Status = "FAIL";
-            result.Detail = e.Message;
-            throw new CaseFailure($"{id} failed: {e.Message}");
-        }
-        finally
-        {
-            result.Seconds = Math.Round(watch.Elapsed.TotalSeconds, 1);
-            Console.WriteLine($"{(result.Status == "NOT RUN" ? "INTERRUPTED" : result.Status)} {result.Seconds}s");
-        }
-    }
-
-    private async Task<JsonNode> Connect()
-    {
-        await host.InvokeAsync("host", ct);
-        // Hosting is asynchronous: wait for the actual playing state before joining.
-        await Until(async () => (bool?)(await host.SnapshotAsync(ct))["connected"] == true, 60, "Host did not start");
-        await client.InvokeAsync("join", ct);
-        return Arr(await WaitPair());
     }
 
     private async Task<JsonNode> Increment(Peer peer, int sequence, int count)
@@ -245,50 +302,4 @@ internal sealed class Suite(Peer host, Peer client, CancellationToken ct)
             "Intentional RNG mismatch was not detected");
         return new JsonObject { ["before"] = Arr(before), ["detected"] = detected!.DeepClone() };
     }
-
-    private async Task<JsonObject[]> WaitPair(Func<JsonObject[], bool>? condition = null, int timeoutSeconds = 60)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
-        string? last = null;
-        while (true)
-        {
-            var pair = new[] { await host.SnapshotAsync(ct), await client.SnapshotAsync(ct) };
-            if (pair.Any(v => (bool?)v["desynced"] == true))
-                throw new CaseFailure("Desync detected: " + Acceptance.Show(pair));
-            try
-            {
-                Acceptance.AssertPair(pair);
-                if (condition == null || condition(pair)) return pair;
-                last = "condition not met: " + Acceptance.Show(pair);
-            }
-            catch (CaseFailure e)
-            {
-                last = e.Message;
-            }
-            if (DateTime.UtcNow >= deadline)
-                throw new TimeoutException("Peers did not converge: " + last);
-            await Task.Delay(500, ct);
-        }
-    }
-
-    private async Task Until(Func<Task<bool>> probe, int timeoutSeconds, string failure)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
-        while (!await probe())
-        {
-            if (DateTime.UtcNow >= deadline) throw new TimeoutException(failure);
-            await Task.Delay(500, ct);
-        }
-    }
-
-    private async Task<JsonObject[]> Both(Func<Peer, Task<JsonObject>> work)
-    {
-        var results = new List<JsonObject>();
-        foreach (var peer in Peers) results.Add(await work(peer));
-        return results.ToArray();
-    }
-
-    private static int I(JsonObject value, string key) => (int)value[key]!;
-
-    private static JsonArray Arr(IEnumerable<JsonObject> values) => new(values.Select(v => (JsonNode)v.DeepClone()).ToArray());
 }
