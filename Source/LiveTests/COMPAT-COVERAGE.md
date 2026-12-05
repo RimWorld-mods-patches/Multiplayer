@@ -104,9 +104,9 @@ Against the mods' current 1.7 builds, on 2026-12-05:
 
 | Suite | Found | Fixed in compat |
 |---|---|---|
-| vanilla-expanded-framework | The animal draft gizmo moved out of the `Pawn.GetGizmos` postfix; compat threw while patching and left it unsynced | `5c35fa2` |
+| vanilla-expanded-framework | The animal draft gizmo moved out of the `Pawn.GetGizmos` postfix, so compat threw while patching it; the toggle itself stayed synced through Multiplayer's `Drafted` setter | `5c35fa2` |
 | rpg-style-inventory | Dropping from the gear tab threw a NullReferenceException on every peer: the tab built by the sync worker has no `cachedPawn` | `cf4d6f3` |
-| allow-tool | Compat failed to load against the 1.7 port: the newer compiler captures the finish-off closure differently | `a70327b` |
+| allow-tool | Compat failed to load against the 1.7 port: the newer compiler captures the finish-off closure differently. The suite proves the load, not the finish-off sync itself | `a70327b` |
 
 ## Adding a suite
 
