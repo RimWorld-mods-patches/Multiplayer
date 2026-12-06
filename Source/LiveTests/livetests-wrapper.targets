@@ -1,0 +1,103 @@
+<!--
+  Copyright 2026 RimWorld-mods-patches (https://github.com/RimWorld-mods-patches),
+  romangr (https://github.com/romangr) and M-r-A (https://github.com/M-r-A)
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
+  the License. You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
+  an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
+  specific language governing permissions and limitations under the License.
+
+  Part of RimWorld live tests: https://github.com/RimWorld-mods-patches/rimworld-livetests
+-->
+<Project>
+  <!--
+    The live-test wrapper, the counterpart of gradlew: a repo checks in this file unchanged, next to its livetests.proj,
+    which pins the harness and imports it. The pinned commit is fetched once into a per-user cache and every later
+    build reuses it. Copy a newer version of this file from the harness's wrapper/ folder when you update the pin.
+
+    Targets: Build (runner and test mod for a development run), Bundle (the downloads testers run), Harness (only
+    fetch, and print where the harness is).
+
+    Set LiveTestsHarnessSource (a property or an environment variable) to a harness checkout to build against it
+    instead of the pin, the way Gradle's includeBuild does. LiveTestsMods gives mod folders, separated by ;, that
+    replace the manifest's entries: the repo's own packaged mods for Bundle, or a local build of a pinned mod.
+  -->
+  <PropertyGroup>
+    <LiveTestsHome Condition="'$(LiveTestsHome)' == '' and '$(OS)' == 'Windows_NT'">$(LOCALAPPDATA)\rimworld-livetests\harness</LiveTestsHome>
+    <LiveTestsHome Condition="'$(LiveTestsHome)' == ''">$(HOME)/.cache/rimworld-livetests/harness</LiveTestsHome>
+    <LiveTestsCasePack Condition="'$(LiveTestsCasePack)' == ''">$(MSBuildProjectDirectory)</LiveTestsCasePack>
+    <LiveTestsManifest Condition="'$(LiveTestsManifest)' == ''">$(MSBuildProjectDirectory)/livetests.json</LiveTestsManifest>
+    <LiveTestsArtifacts Condition="'$(LiveTestsArtifacts)' == ''">$(MSBuildProjectDirectory)/artifacts</LiveTestsArtifacts>
+    <PinnedHarness>$([MSBuild]::NormalizeDirectory('$(LiveTestsHome)', '$(LiveTestsHarnessCommit)'))</PinnedHarness>
+    <!-- Written last, so a fetch that stopped halfway is never taken for a complete one. -->
+    <PinnedHarnessMarker>$(PinnedHarness).livetests-fetched</PinnedHarnessMarker>
+  </PropertyGroup>
+
+  <Target Name="Harness">
+    <Error Condition="'$(LiveTestsHarnessSource)' == '' and !$([System.Text.RegularExpressions.Regex]::IsMatch('$(LiveTestsHarnessCommit)', '^[0-9a-f]{40}$'))"
+           Text="LiveTestsHarnessCommit must be a full 40-character commit hash, not '$(LiveTestsHarnessCommit)'." />
+    <PropertyGroup Condition="'$(LiveTestsHarnessSource)' != ''">
+      <HarnessRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(LiveTestsHarnessSource)'))</HarnessRoot>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(LiveTestsHarnessSource)' == ''">
+      <HarnessRoot>$(PinnedHarness)</HarnessRoot>
+      <NeedsFetch Condition="!Exists('$(PinnedHarnessMarker)')">true</NeedsFetch>
+    </PropertyGroup>
+    <Message Condition="'$(NeedsFetch)' == 'true'" Importance="high"
+             Text="Fetching live-test harness $(LiveTestsHarnessVersion) ($(LiveTestsHarnessCommit)) from $(LiveTestsHarnessRepository)" />
+    <RemoveDir Condition="'$(NeedsFetch)' == 'true'" Directories="$(PinnedHarness)" />
+    <MakeDir Condition="'$(NeedsFetch)' == 'true'" Directories="$(PinnedHarness)" />
+    <Exec Condition="'$(NeedsFetch)' == 'true'" WorkingDirectory="$(PinnedHarness)"
+          Command="git init --quiet &amp;&amp; git remote add origin &quot;$(LiveTestsHarnessRepository)&quot;" />
+    <!-- GitHub serves a single commit; a server that refuses gets a full fetch. -->
+    <Exec Condition="'$(NeedsFetch)' == 'true'" WorkingDirectory="$(PinnedHarness)" ContinueOnError="true"
+          Command="git fetch --quiet --depth 1 origin $(LiveTestsHarnessCommit)">
+      <Output TaskParameter="ExitCode" PropertyName="ShallowFetchExit" />
+    </Exec>
+    <Exec Condition="'$(NeedsFetch)' == 'true' and '$(ShallowFetchExit)' != '0'" WorkingDirectory="$(PinnedHarness)"
+          Command="git fetch --quiet origin" />
+    <Exec Condition="'$(NeedsFetch)' == 'true'" WorkingDirectory="$(PinnedHarness)"
+          Command="git -c advice.detachedHead=false checkout --quiet $(LiveTestsHarnessCommit)" />
+    <Exec Condition="'$(NeedsFetch)' == 'true'" WorkingDirectory="$(PinnedHarness)" Command="git rev-parse HEAD"
+          ConsoleToMSBuild="true" StandardOutputImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="FetchedCommit" />
+    </Exec>
+    <Error Condition="'$(NeedsFetch)' == 'true' and '$(FetchedCommit)' != '$(LiveTestsHarnessCommit)'"
+           Text="The harness checkout is at $(FetchedCommit), not the pinned $(LiveTestsHarnessCommit)." />
+    <Touch Condition="'$(NeedsFetch)' == 'true'" Files="$(PinnedHarnessMarker)" AlwaysCreate="true" />
+    <Message Importance="high" Text="Live-test harness: $(HarnessRoot)" />
+  </Target>
+
+  <Target Name="CallHarness" DependsOnTargets="Harness">
+    <ItemGroup>
+      <LiveTestsModFolder Include="$(LiveTestsMods)" />
+    </ItemGroup>
+    <PropertyGroup>
+      <ModsFullPaths>@(LiveTestsModFolder->'%(FullPath)', ',')</ModsFullPaths>
+      <OutputFullPath Condition="'$(LiveTestsOutput)' != ''">$([System.IO.Path]::GetFullPath('$(LiveTestsOutput)'))</OutputFullPath>
+    </PropertyGroup>
+    <MSBuild Projects="$(HarnessRoot)build/LiveTests.proj" Targets="$(HarnessTarget)" Properties="
+             LiveTestsCasePack=$([System.IO.Path]::GetFullPath('$(LiveTestsCasePack)'));
+             LiveTestsManifest=$([System.IO.Path]::GetFullPath('$(LiveTestsManifest)'));
+             LiveTestsArtifacts=$([System.IO.Path]::GetFullPath('$(LiveTestsArtifacts)'));
+             LiveTestsModules=$(LiveTestsModules.Replace(';', ','));
+             LiveTestsExecutable=$(LiveTestsExecutable);
+             LiveTestsMods=$(ModsFullPaths);
+             LiveTestsStamp=$(LiveTestsStamp);
+             LiveTestsOutput=$(OutputFullPath);
+             LiveTestsDownloadName=$(LiveTestsDownloadName);
+             MultiplayerAssemblies=$(MultiplayerAssemblies)" />
+  </Target>
+
+  <Target Name="Build">
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="CallHarness" Properties="HarnessTarget=Build" />
+  </Target>
+
+  <Target Name="Bundle">
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="CallHarness" Properties="HarnessTarget=Bundle" />
+  </Target>
+</Project>
