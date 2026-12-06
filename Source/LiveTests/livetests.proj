@@ -12,7 +12,7 @@
   <PropertyGroup>
     <LiveTestsHarnessRepository>https://github.com/RimWorld-mods-patches/rimworld-livetests.git</LiveTestsHarnessRepository>
     <LiveTestsHarnessVersion>0.1.0</LiveTestsHarnessVersion>
-    <LiveTestsHarnessCommit>f3a4c3baa546225ab79d65adaf076669c70f84c4</LiveTestsHarnessCommit>
+    <LiveTestsHarnessCommit>82dfff6279cdcce2689fa490ac71efd5da43a28d</LiveTestsHarnessCommit>
 
     <LiveTestsModules>multiplayer</LiveTestsModules>
     <LiveTestsExecutable>multiplayer-livetests</LiveTestsExecutable>
