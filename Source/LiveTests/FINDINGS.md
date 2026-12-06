@@ -11,6 +11,15 @@ DLC. The overall report is FAIL because the client logged eight instances of:
 INFO MpServerLog Error: No handler for packet Server_Cursor in state ClientLoading
 ```
 
+A later run also logged `No handler for packet Server_PlayerList in state ClientLoading` once during rejoin.
+Both come from the same window: `Rejoiner.DoRejoin` switches the client to `ClientLoading` right after sending
+`Client_RequestRejoin`, on the same connection and with `Lenient` set, while the server keeps sending to the player
+as playing until `ServerPlayingState.HandleRejoin` moves it to loading. Packets in that window, such as the latencies
+broadcast every second through `SendToPlaying`, are logged and dropped. Dropping player-list packets is harmless:
+`ServerLoadingState` sends the full list after the world data. Both messages are listed in `known-issues.json`. The
+code is the same on upstream `codex/rimworld-1.7-runtime-fixes` and `dev`. Reported upstream as
+[rwmt/Multiplayer#1015](https://github.com/rwmt/Multiplayer/issues/1015).
+
 Reproduce with MP12: host a disposable game, connect a peer, create a production
 join point, then invoke `Rejoiner.DoRejoin` on the remote peer. Cursor updates
 continue while that peer downloads/reconstructs its game. The rejoin completes,
@@ -26,6 +35,28 @@ diagnostic during rejoin; it does not establish simulation data loss.
 The test reporter includes semantic network errors even when the outer engine
 severity is INFO. This finding remains unfixed in the production mod; no test-only
 patch suppresses the messages.
+
+## Long events stall while a game window is not shown (RimWorld 1.7.5028)
+
+Connecting (`MpConnecting`), hosting and join points (`MpCreatingJoinPoint`) run as synchronous long events
+with a label. Vanilla holds such an event until its loading window has been drawn once
+(`LongEventHandler.QueuedLongEvent.ShouldWaitUntilDisplayed`, cleared by a repaint in
+`DrawLongEventWindowContents`). On the Waylith engine a game window that is covered or otherwise not shown
+gets no repaint while `Update` keeps running, so the event never starts. RIMAPI calls still work.
+
+Observed on 2026-12-05 in 6 of 10 runs, as MP01 (client stuck connecting) or MP11 (join point never created).
+A stuck client reported `MpConnecting` pending with `alreadyDisplayed: false` and an advancing frame counter;
+bringing its window to the front ran the event within seconds and the client joined.
+
+The test mod now lets these events run without the wait (`LongEventDisplayPatch`), and the report says so. The
+Multiplayer code they run is unchanged. Players are still affected: a host whose game window is covered while a
+join point is created holds it up until the window is shown again.
+
+## MP14 needs the thing-filter finalizer
+
+MP14 fails with "Drawing marker leaked after exception" on any Multiplayer build without
+`e8f4c2c Clear thing filter context when drawing throws` (fork PR #30), whose marker reset is a postfix that a
+throwing draw skips. With that commit, as on `integration`, MP14 passes.
 
 ## Coverage limitations
 

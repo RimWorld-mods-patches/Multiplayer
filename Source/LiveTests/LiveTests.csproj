@@ -3,17 +3,19 @@
     <LangVersion>12</LangVersion>
     <AssemblyName>MultiplayerLiveTests</AssemblyName>
     <TestModOutput>$(MSBuildThisFileDirectory)../../artifacts/live-tests/mod</TestModOutput>
+    <!-- CI points this at the packaged mod, whose 1.7/ has moved out of the repo root. -->
+    <MultiplayerAssemblies Condition="'$(MultiplayerAssemblies)' == ''">$(MSBuildThisFileDirectory)../../1.7/AssembliesCustom</MultiplayerAssemblies>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Krafs.Rimworld.Ref" Version="$(RimWorldRefVersion)" ExcludeAssets="runtime" />
     <PackageReference Include="RimWorld.MultiplayerAPI" Version="0.6.0" ExcludeAssets="runtime" />
     <PackageReference Include="Lib.Harmony" Version="$(MultiplayerHarmonyVersion)" ExcludeAssets="runtime" />
     <Reference Include="Multiplayer">
-      <HintPath>../../1.7/AssembliesCustom/Multiplayer.dll</HintPath>
+      <HintPath>$(MultiplayerAssemblies)/Multiplayer.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="MultiplayerCommon">
-      <HintPath>../../1.7/AssembliesCustom/MultiplayerCommon.dll</HintPath>
+      <HintPath>$(MultiplayerAssemblies)/MultiplayerCommon.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>

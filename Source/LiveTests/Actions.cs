@@ -22,6 +22,11 @@ public sealed class LiveTestMod : Mod
         Sync.RegisterSyncMethod(typeof(Actions), nameof(Actions.AddToStack)).SetContext(SyncContext.CurrentMap);
         Sync.RegisterSyncMethod(typeof(Actions), nameof(Actions.GeneratePawn)).SetContext(SyncContext.CurrentMap);
         Sync.RegisterSyncMethod(typeof(Actions), nameof(Actions.GenerateSecondMap)).SetContext(SyncContext.CurrentMap);
+        Sync.RegisterSyncMethod(typeof(Actions), nameof(Actions.SpawnNamed));
+        Sync.RegisterSyncMethod(typeof(Actions), nameof(Actions.NameExisting));
+        Sync.RegisterSyncMethod(typeof(Actions), nameof(Actions.SpawnNamedPawn));
+        Sync.RegisterSyncMethod(typeof(Actions), nameof(Actions.FinishResearch));
+        LongEventDisplayPatch.Apply();
         Log.Message("[MP-LIVE] registered");
     }
 }
@@ -116,11 +121,18 @@ public static partial class Actions
             rejoin_reconstructed = gameBeforeRejoin != null && Current.Game != null && !ReferenceEquals(gameBeforeRejoin, Current.Game),
             reload_reconstructed = gameBeforeReload != null && Current.Game != null && !ReferenceEquals(gameBeforeReload, Current.Game),
             snapshot_tick = MP.session?.dataSnapshot?.CachedAtTime ?? -1,
-            ideology = ModsConfig.IdeologyActive, anomaly = ModsConfig.AnomalyActive,
+            dlc = ActiveDlc(),
             pawns = map?.mapPawns.FreeColonists.OrderBy(p => p.thingIDNumber)
                 .Select(p => new { id = p.thingIDNumber, name = p.Name.ToStringFull }).ToArray()
         });
     }
+
+    // Names match the runner's Dlc enum.
+    private static string[] ActiveDlc() => new[]
+    {
+        ("Royalty", ModsConfig.RoyaltyActive), ("Ideology", ModsConfig.IdeologyActive), ("Biotech", ModsConfig.BiotechActive),
+        ("Anomaly", ModsConfig.AnomalyActive), ("Odyssey", ModsConfig.OdysseyActive),
+    }.Where(d => d.Item2).Select(d => d.Item1).ToArray();
 
     [DebugAction(Category, "Live: setup stockpile", allowedGameStates = AllowedGameStates.PlayingOnMap)]
     public static void Setup() => CreateFixture();

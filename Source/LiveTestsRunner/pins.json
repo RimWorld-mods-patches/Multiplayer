@@ -1,0 +1,17 @@
+[
+  {
+    "key": "harmony", "packageId": "brrainz.harmony", "version": "3.0.4.0", "embed": true,
+    "url": "https://github.com/pardeike/HarmonyRimWorld/releases/download/v3.0.4.0/HarmonyMod.zip",
+    "sha256": "11915764d4546c487a897b014aff5669feaaa2dcb5d7ea917c46fc2a38d30d69"
+  },
+  {
+    "key": "rimapi", "packageId": "redeyedev.rimapi", "version": "1.12.0", "embed": false,
+    "url": "https://github.com/IlyaChichkov/RIMAPI/releases/download/v1.12.0/RIMAPI-1.12.0.zip",
+    "sha256": "b153e360e8fa5f0733ba569945b1728004576851749c9862f47127276dd265fe"
+  },
+  {
+    "key": "debugactions", "packageId": "romangr.rimapi.debugactions", "version": "0.3.1", "embed": true,
+    "url": "https://github.com/RimWorld-mods-patches/rimapi-debug-actions/releases/download/v0.3.1/RimApiDebugActions-0.3.1.zip",
+    "sha256": "2e1cfe0543c863cf824a768b85329f07b14953b09fea5371006dc3f3f10df9f8"
+  }
+]

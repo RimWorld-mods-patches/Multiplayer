@@ -1,0 +1,71 @@
+# Builds the single-file live-test runner community testers download. Multiplayer, the test mod, and the
+# third-party mods marked "embed" in pins.json are embedded in it, so a tester downloads one file. Multiplayer comes
+# from the same workflow run because the test mod reflects into its internals.
+name: Package live tests
+description: Publish the self-contained live-test runner for each OS with its mods embedded
+
+inputs:
+  mod-dir:
+    description: The packaged Multiplayer mod folder (contains About/ and 1.7/)
+    required: true
+  stamp:
+    description: Version stamp used in the file names and the runner's version
+    required: true
+  output-dir:
+    description: Where the downloads are written
+    required: true
+
+runs:
+  using: composite
+  steps:
+  - name: Build test mod against the packaged Multiplayer
+    shell: bash
+    run: >-
+      dotnet build Source/LiveTests/LiveTests.csproj --configuration Release
+      "-p:MultiplayerAssemblies=$(realpath '${{ inputs.mod-dir }}')/1.7/AssembliesCustom"
+
+  - name: Assemble the embedded mod bundle
+    shell: bash
+    run: |
+      set -euo pipefail
+      bundle=artifacts/livetests-bundle
+      rm -rf "$bundle" && mkdir -p "$bundle/mods"
+      cp -R '${{ inputs.mod-dir }}' "$bundle/mods/Multiplayer"
+      cp -R artifacts/live-tests/mod "$bundle/mods/MultiplayerLiveTests"
+      cp Source/LiveTestsRunner/THIRD-PARTY-NOTICES.txt "$bundle/"
+      jq -c '.[] | select(.embed)' Source/LiveTestsRunner/pins.json | while read -r pin; do
+        key=$(jq -r .key <<<"$pin")
+        curl -fsSL -o "/tmp/$key.zip" "$(jq -r .url <<<"$pin")"
+        echo "$(jq -r .sha256 <<<"$pin")  /tmp/$key.zip" | sha256sum -c -
+        unzip -q "/tmp/$key.zip" -d "$bundle/mods/$key"
+      done
+      rm -f artifacts/livetests-bundle.zip
+      (cd "$bundle" && zip -qr ../livetests-bundle.zip .)
+      ls -la artifacts/livetests-bundle.zip
+
+  # The .NET 10 SDK ad-hoc signs macOS executables, so all three can be published from Linux.
+  - name: Publish runners
+    shell: bash
+    run: |
+      set -euo pipefail
+      for rid in win-x64 osx-arm64 osx-x64; do
+        rm -rf "artifacts/livetests-runner/$rid"
+        dotnet publish Source/LiveTestsRunner/LiveTestsRunner.csproj --configuration Release --runtime "$rid" \
+          --self-contained -p:PublishSingleFile=true -p:PublishTrimmed=true -p:DebugType=none \
+          "-p:LiveTestsBundle=$(realpath artifacts/livetests-bundle.zip)" \
+          "-p:InformationalVersion=${{ inputs.stamp }}" -o "artifacts/livetests-runner/$rid"
+      done
+
+  # Windows gets the bare .exe. A browser download of a bare macOS binary loses its executable bit, so macOS gets
+  # a zip holding only the binary; extracting it keeps the bit.
+  - name: Name the downloads
+    shell: bash
+    run: |
+      set -euo pipefail
+      out="$(realpath -m '${{ inputs.output-dir }}')"
+      mkdir -p "$out"
+      base="Multiplayer-livetests-${{ inputs.stamp }}"
+      cp artifacts/livetests-runner/win-x64/multiplayer-livetests.exe "$out/$base-windows.exe"
+      (cd artifacts/livetests-runner/osx-arm64 && zip -q "$out/$base-macos-apple-silicon.zip" multiplayer-livetests)
+      (cd artifacts/livetests-runner/osx-x64 && zip -q "$out/$base-macos-intel.zip" multiplayer-livetests)
+      ls -la "$out"
