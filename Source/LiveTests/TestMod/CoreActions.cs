@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using LudeonTK;
+using Multiplayer.API;
+using Multiplayer.Client;
+using Multiplayer.Common;
+using RimWorld;
+using Verse;
+using MP = Multiplayer.Client.Multiplayer;
+
+namespace LiveTests;
+
+// Scribed state survives Multiplayer's host conversion and transfer to a joining peer.
+public sealed class FixtureState : GameComponent
+{
+    public int mapId = -1, thingId = -1, zoneId = -1, sequence;
+    public int generatedPawnId = -1, secondMapId = -1;
+    public FixtureState(Game game) { }
+    public override void ExposeData()
+    {
+        Scribe_Values.Look(ref mapId, "mpLiveMap", -1);
+        Scribe_Values.Look(ref thingId, "mpLiveThing", -1);
+        Scribe_Values.Look(ref zoneId, "mpLiveZone", -1);
+        Scribe_Values.Look(ref sequence, "mpLiveSequence");
+        Scribe_Values.Look(ref generatedPawnId, "mpLivePawn", -1);
+        Scribe_Values.Look(ref secondMapId, "mpLiveSecondMap", -1);
+    }
+}
+
+// Multiplayer's own cases: a forbidden steel stack in a stockpile, a generated pawn and a second map, all changed through
+// synced methods and compared in every snapshot.
+public static partial class Actions
+{
+    private static FixtureState State => Current.Game.GetComponent<FixtureState>();
+    private static Map Map => Find.Maps.First(m => m.uniqueID == State.mapId);
+    private static Thing Stack => Map.listerThings.AllThings.First(t => t.thingIDNumber == State.thingId);
+    private static Zone_Stockpile Stockpile => (Zone_Stockpile)Map.zoneManager.AllZones.First(z => z.ID == State.zoneId);
+
+    static partial void RegisterCasePack()
+    {
+        Sync.RegisterSyncMethod(typeof(Actions), nameof(CreateFixture)).SetContext(SyncContext.CurrentMap);
+        Sync.RegisterSyncMethod(typeof(Actions), nameof(AddToStack)).SetContext(SyncContext.CurrentMap);
+        Sync.RegisterSyncMethod(typeof(Actions), nameof(GeneratePawn)).SetContext(SyncContext.CurrentMap);
+        Sync.RegisterSyncMethod(typeof(Actions), nameof(GenerateSecondMap)).SetContext(SyncContext.CurrentMap);
+        SnapshotFields.Add(FixtureSnapshot);
+    }
+
+    private static void FixtureSnapshot(Dictionary<string, object> snapshot)
+    {
+        var playing = MP.Client?.State == ConnectionStateEnum.ClientPlaying;
+        var state = playing ? Current.Game?.GetComponent<FixtureState>() : null;
+        var map = state == null ? null : Find.Maps.FirstOrDefault(m => m.uniqueID == state.mapId);
+        var stack = map?.listerThings.AllThings.FirstOrDefault(t => t.thingIDNumber == state.thingId);
+        var zone = map?.zoneManager.AllZones.OfType<Zone_Stockpile>().FirstOrDefault(z => z.ID == state.zoneId);
+        snapshot["map_id"] = state?.mapId ?? -1;
+        snapshot["thing_id"] = state?.thingId ?? -1;
+        snapshot["zone_id"] = state?.zoneId ?? -1;
+        snapshot["sequence"] = state?.sequence ?? -1;
+        snapshot["stack_count"] = stack?.stackCount ?? -1;
+        snapshot["allows_steel"] = zone?.settings.filter.Allows(ThingDefOf.Steel);
+        snapshot["generated_pawn"] = GeneratedPawnSnapshot(map, state);
+        snapshot["second_map_id"] = state?.secondMapId ?? -1;
+        snapshot["pawns"] = map?.mapPawns.FreeColonists.OrderBy(p => p.thingIDNumber)
+            .Select(p => new { id = p.thingIDNumber, name = p.Name.ToStringFull }).ToArray();
+    }
+
+    [DebugAction(Category, "Live: setup stockpile", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+    public static void Setup() => CreateFixture();
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static void CreateFixture()
+    {
+        Require(MP.ExecutingCmds, "Fixture must execute through Multiplayer synchronization");
+        Require(State.thingId == -1, "Fixture exists; start a fresh run before setup");
+        var map = Find.CurrentMap;
+        var cell = GenRadial.RadialCellsAround(map.Center, 15, true).First(c =>
+            c.InBounds(map) && c.Standable(map) && map.zoneManager.ZoneAt(c) == null && c.GetThingList(map).Count == 0);
+        var zone = new Zone_Stockpile(StorageSettingsPreset.DefaultStockpile, map.zoneManager);
+        map.zoneManager.RegisterZone(zone);
+        zone.AddCell(cell);
+        zone.label = "MP live test stockpile";
+        var thing = ThingMaker.MakeThing(ThingDefOf.Steel);
+        thing.stackCount = 17;
+        GenSpawn.Spawn(thing, cell, map);
+        thing.SetForbidden(true, false);
+        State.mapId = map.uniqueID;
+        State.thingId = thing.thingIDNumber;
+        State.zoneId = zone.ID;
+        State.sequence = 1;
+        Emit("fixture_applied", new { State.mapId, State.thingId, State.zoneId });
+    }
+
+    [DebugAction(Category, "Live: add stack", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+    public static void AddStack() => AddToStack();
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static void AddToStack()
+    {
+        Require(MP.ExecutingCmds, "Stack change must execute through Multiplayer synchronization");
+        Require(Stack.stackCount < Stack.def.stackLimit, "Fixture stack full");
+        Stack.stackCount++;
+        State.sequence++;
+        Emit("stack_applied", new { State.sequence, count = Stack.stackCount });
+    }
+
+    [DebugAction(Category, "Live: disallow steel", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+    public static void DisallowSteel() => ChangeFilter(false);
+
+    [DebugAction(Category, "Live: allow steel", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+    public static void AllowSteel() => ChangeFilter(true);
+
+    private static void ChangeFilter(bool allow)
+    {
+        Require(MP.ShouldSync, "Filter request must originate in a connected interface");
+        // Invoke the production synchronized handler, including its real wrapper serializer.
+        var method = typeof(SyncThingFilters).GetMethod("AllowThing_Helper", BindingFlags.NonPublic | BindingFlags.Static);
+        Require(method != null, "Production stockpile filter handler missing");
+        method.Invoke(null, new object[] { new TabStorageWrapper(Stockpile), ThingDefOf.Steel, allow });
+        Emit("filter_requested", new { allow });
+    }
+
+    [DebugAction(Category, "Live: stockpile cache", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+    public static void CheckCache()
+    {
+        var method = typeof(Listing_TreeThingFilter).GetMethod("GetCachedHiddenSpecialFilters", BindingFlags.NonPublic | BindingFlags.Static);
+        Require(method != null, "Hidden-filter cache entry point missing");
+        var args = new object[] { ThingCategoryNodeDatabase.RootNode, Stockpile.settings.filter };
+        var expected = method.Invoke(null, args);
+        for (var i = 0; i < 100; i++)
+            Require(ReferenceEquals(expected, method.Invoke(null, args)), "Repeated lookup did not reuse cached value");
+        Emit("cache_checked", new { lookups = 101, State.zoneId });
+    }
+}
