@@ -6,7 +6,7 @@ using HarmonyLib;
 using LudeonTK;
 using Verse;
 
-namespace Multiplayer.LiveTests;
+namespace LiveTests;
 
 public static partial class Actions
 {

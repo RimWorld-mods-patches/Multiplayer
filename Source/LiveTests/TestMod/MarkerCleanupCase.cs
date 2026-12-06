@@ -8,7 +8,7 @@ using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace Multiplayer.LiveTests;
+namespace LiveTests;
 
 public static partial class Actions
 {

@@ -1,140 +1,22 @@
-using System.Diagnostics;
 using System.Text.Json.Nodes;
 
-namespace Multiplayer.LiveTestsRunner;
+namespace LiveTests.Runner;
 
-internal sealed class CaseResult(string id, string name)
+internal static partial class Suites
 {
-    public string Id { get; } = id;
-    public string Name { get; } = name;
-    public string Status { get; set; } = "NOT RUN";
-    public string? Detail { get; set; }
-    public double Seconds { get; set; }
-    public JsonNode? Evidence { get; set; }
+    static partial void RegisterCasePack(List<SuiteDefinition> suites) => suites.Add(CoreSuite.Definition);
 }
 
-/// <summary>
-/// A list of two-peer cases, run in order. A failure stops the batch; later cases stay NOT RUN. Invocation success
-/// alone never passes a case: fresh log events and matching state on both peers do.
-/// </summary>
-internal abstract class SuiteBase(Peer host, Peer client, CancellationToken ct)
+/// <summary>Multiplayer's own cases.</summary>
+internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToken token) : MultiplayerSuite(hostPeer, clientPeer, token)
 {
-    protected readonly Peer host = host, client = client;
-    protected readonly CancellationToken ct = ct;
+    public static readonly SuiteDefinition Definition = Define("core", "Multiplayer's own cases", [],
+        (h, c, t) => new CoreSuite(h, c, t));
 
-    public abstract List<CaseResult> Cases { get; }
+    // The stockpile, pawn and map fixture of TestMod/CoreActions.cs.
+    protected override string[] FixtureKeys =>
+        ["map_id", "thing_id", "zone_id", "sequence", "stack_count", "allows_steel", "pawns", "generated_pawn", "second_map_id"];
 
-    public abstract Task RunAsync();
-
-    protected Peer[] Peers => [host, client];
-
-    protected CaseResult Case(string id) => Cases.First(c => c.Id == id);
-
-    protected async Task Step(string id, Func<Task<JsonNode>> work, params Dlc[] needs)
-    {
-        var result = Case(id);
-        Console.Write($"{id} {result.Name} ... ");
-        if (await Blocked(result, needs))
-        {
-            Console.WriteLine("BLOCKED");
-            return;
-        }
-        var watch = Stopwatch.StartNew();
-        try
-        {
-            result.Evidence = await work();
-            result.Status = "PASS";
-        }
-        catch (CaseBlocked e)
-        {
-            result.Status = "BLOCKED";
-            result.Detail = e.Message;
-            throw new CaseBlocked($"{id} blocked: {e.Message}");
-        }
-        catch (Exception e) when (e is not OperationCanceledException)
-        {
-            result.Status = "FAIL";
-            result.Detail = e.Message;
-            throw new CaseFailure($"{id} failed: {e.Message}");
-        }
-        finally
-        {
-            result.Seconds = Math.Round(watch.Elapsed.TotalSeconds, 1);
-            Console.WriteLine($"{(result.Status == "NOT RUN" ? "INTERRUPTED" : result.Status)} {result.Seconds}s");
-        }
-    }
-
-    /// <summary>Marks the case BLOCKED, without running it, when a DLC it needs is not active on both peers.</summary>
-    protected async Task<bool> Blocked(CaseResult result, Dlc[] needs)
-    {
-        if (needs.Length == 0) return false;
-        var missing = needs.Except(DlcGate.Active(await host.SnapshotAsync(ct)).Intersect(DlcGate.Active(await client.SnapshotAsync(ct))))
-            .ToList();
-        if (missing.Count == 0) return false;
-        result.Status = "BLOCKED";
-        result.Detail = DlcGate.Detail(missing);
-        return true;
-    }
-
-    protected async Task<JsonNode> Connect()
-    {
-        await host.InvokeAsync("host", ct);
-        // Hosting is asynchronous: wait for the actual playing state before joining.
-        await Until(async () => (bool?)(await host.SnapshotAsync(ct))["connected"] == true, 60, "Host did not start");
-        await client.InvokeAsync("join", ct);
-        return Arr(await WaitPair());
-    }
-
-    protected async Task<JsonObject[]> WaitPair(Func<JsonObject[], bool>? condition = null, int timeoutSeconds = 60)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
-        string? last = null;
-        while (true)
-        {
-            var pair = new[] { await host.SnapshotAsync(ct), await client.SnapshotAsync(ct) };
-            if (pair.Any(v => (bool?)v["desynced"] == true))
-                throw new CaseFailure("Desync detected: " + Acceptance.Show(pair));
-            try
-            {
-                Acceptance.AssertPair(pair);
-                if (condition == null || condition(pair)) return pair;
-                last = "condition not met: " + Acceptance.Show(pair);
-            }
-            catch (CaseFailure e)
-            {
-                last = e.Message;
-            }
-            if (DateTime.UtcNow >= deadline)
-                throw new TimeoutException("Peers did not converge: " + last);
-            await Task.Delay(500, ct);
-        }
-    }
-
-    protected async Task Until(Func<Task<bool>> probe, int timeoutSeconds, string failure)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
-        while (!await probe())
-        {
-            if (DateTime.UtcNow >= deadline) throw new TimeoutException(failure);
-            await Task.Delay(500, ct);
-        }
-    }
-
-    protected async Task<JsonObject[]> Both(Func<Peer, Task<JsonObject>> work)
-    {
-        var results = new List<JsonObject>();
-        foreach (var peer in Peers) results.Add(await work(peer));
-        return results.ToArray();
-    }
-
-    protected static int I(JsonObject value, string key) => (int)value[key]!;
-
-    protected static JsonArray Arr(IEnumerable<JsonObject> values) => new(values.Select(v => (JsonNode)v.DeepClone()).ToArray());
-}
-
-/// <summary>Multiplayer's own cases; the default suite.</summary>
-internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToken token) : SuiteBase(hostPeer, clientPeer, token)
-{
     public override List<CaseResult> Cases { get; } =
     [
         new("MP01", "Host and direct join"),
@@ -255,7 +137,7 @@ internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToke
                 stream.CopyTo(Stream.Null);
             }
         }
-        if (!Acceptance.FixturesEqual(before[0], after[0]))
+        if (!FixturesEqual(before[0], after[0]))
             throw new CaseFailure("Save/reload changed the fixture");
         return new JsonObject { ["before"] = Arr(before), ["after"] = Arr(after), ["reloads"] = Arr(archives) };
     }
@@ -266,7 +148,7 @@ internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToke
         await client.InvokeAsync("rejoin", ct);
         var after = await WaitPair(p => (bool?)p[1]["rejoin_reconstructed"] == true
             && I(p[1], "last_valid_tick") >= I(before[1], "last_valid_tick"), 120);
-        if (!Acceptance.FixturesEqual(before[0], after[0]))
+        if (!FixturesEqual(before[0], after[0]))
             throw new CaseFailure("Rejoin changed the fixture");
         return new JsonObject { ["before"] = Arr(before), ["after"] = Arr(after) };
     }
@@ -309,7 +191,7 @@ internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToke
             && p[1]["maps"]?.AsArray().Count == 2
             && p.All(v => v["maps"]!.AsArray().All(m => I(m!.AsObject(), "viewers") == (I(m.AsObject(), "id") == I(v, "map_id") ? 2 : 0))),
             120);
-        if (!Acceptance.FixturesEqual(before[0], after[0]))
+        if (!FixturesEqual(before[0], after[0]))
             throw new CaseFailure("Fresh connection lost fixture state");
         return new JsonObject { ["before"] = Arr(before), ["after"] = Arr(after) };
     }

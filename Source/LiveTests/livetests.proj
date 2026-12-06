@@ -1,0 +1,25 @@
+<Project>
+  <!--
+    Multiplayer's live tests: the harness version they build on, like gradle-wrapper.properties, and what this repo puts
+    into it. Build the downloads testers run with
+
+      dotnet msbuild Source/LiveTests/livetests.proj -t:Bundle -p:LiveTestsMods=<packaged Multiplayer folder>
+        -p:LiveTestsStamp=<version> -p:LiveTestsOutput=<folder>
+
+    and a runner for your own build with -t:Build. To update the harness, change the commit (and version) below, and
+    copy livetests-wrapper.targets from the harness's wrapper/ folder if it changed.
+  -->
+  <PropertyGroup>
+    <LiveTestsHarnessRepository>https://github.com/RimWorld-mods-patches/rimworld-livetests.git</LiveTestsHarnessRepository>
+    <LiveTestsHarnessVersion>0.1.0</LiveTestsHarnessVersion>
+    <LiveTestsHarnessCommit>f3a4c3baa546225ab79d65adaf076669c70f84c4</LiveTestsHarnessCommit>
+
+    <LiveTestsModules>multiplayer</LiveTestsModules>
+    <LiveTestsExecutable>multiplayer-livetests</LiveTestsExecutable>
+    <LiveTestsDownloadName>Multiplayer-livetests</LiveTestsDownloadName>
+    <LiveTestsArtifacts>$(MSBuildThisFileDirectory)../../artifacts/livetests</LiveTestsArtifacts>
+    <!-- Without a packaged Multiplayer, a development build compiles the test mod against the repo's own build. -->
+    <MultiplayerAssemblies Condition="'$(MultiplayerAssemblies)' == '' and '$(LiveTestsMods)' == ''">$(MSBuildThisFileDirectory)../../1.7/AssembliesCustom</MultiplayerAssemblies>
+  </PropertyGroup>
+  <Import Project="livetests-wrapper.targets" />
+</Project>

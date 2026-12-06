@@ -1,16 +1,28 @@
 # API-driven Multiplayer live tests
 
-This is a separate test mod and runner for native RimWorld **1.7** on Windows and macOS.
-It is not part of the distributed Multiplayer mod or the ordinary solution build.
-Released RIMAPI and RIMAPI Debug Actions builds drive the games over HTTP; the runner
-downloads pinned versions of both.
+Multiplayer's own cases for the [RimWorld live-test harness](https://github.com/RimWorld-mods-patches/rimworld-livetests),
+which runs them in two native RimWorld **1.7** games on Windows and macOS. They are not part of the distributed
+Multiplayer mod or the ordinary solution build. Released RIMAPI and RIMAPI Debug Actions builds drive the games over
+HTTP; the runner downloads pinned versions of both.
+
+| Path | What it is |
+|---|---|
+| `Runner/CoreSuite.cs` | The `core` suite, MP01–MP17 |
+| `TestMod/` | Its actions in the test mod: the stockpile, pawn and map fixture, the marker, ritual and desync cases |
+| `livetests.proj` | The harness pin (repository, version, commit) and this repo's settings |
+| `livetests-wrapper.targets` | The harness's wrapper, copied unchanged |
+| `livetests.json` | The dependency manifest: Multiplayer is this repo's own mod |
+| `known-issues.json` | Multiplayer log errors reported as known instead of failing a run |
+
+Hosting, joining, save/reload, rejoin and the pair checks come from the harness's multiplayer module. The
+compatibility suites live in Multiplayer Compatibility's own case pack.
 
 See [live-test findings](FINDINGS.md) for observed failures and the limits of the
 implemented assertions.
 
 ## Test plan and acceptance
 
-`Suite.cs` in the runner lists implemented and planned coverage. The suite covers host/join,
+`Runner/CoreSuite.cs` lists implemented and planned coverage. The suite covers host/join,
 synchronized fixtures and commands from either peer, stockpile cache/filter paths,
 time control, pawn generation/name hashes, join-point save/reload, client rejoin,
 independent map speeds/viewer counts, UI exception cleanup and desync detection.
@@ -63,86 +75,39 @@ state, not an unexpected failure. Other cases reject any desync immediately.
 
 ## Running it
 
-`Source/LiveTestsRunner` is a self-contained console runner (`multiplayer-livetests`). It finds the game
-through Steam (or `--game`), downloads pinned RIMAPI, RIMAPI Debug Actions and, when no local copy exists,
-Harmony into a cache, links the mods into the game's `Mods` folder, launches both peers with throwaway profiles,
-runs the cases and writes `report.md`, `report.json` and `report.zip` under `results/` in a per-user folder
-(`~/Library/Application Support/multiplayer-livetests`, `%LOCALAPPDATA%\multiplayer-livetests`).
-
 **Downloads.** Every `integration` build attaches one runner per OS to the `integration-latest` release:
-`…-windows.exe`, `…-macos-apple-silicon.zip` and `…-macos-intel.zip` (a zip only to keep the executable bit).
-CI embeds the Multiplayer build and test mod from the same workflow run, because the test mod reflects into
-Multiplayer internals, plus Harmony and Debug Actions, which are marked `embed` in
-[pins.json](../LiveTestsRunner/pins.json). RIMAPI is GPL-3.0, so it is not redistributed and is downloaded on
-first run instead. The tester instructions are in the release notes
+`…-windows.exe`, `…-macos-apple-silicon.zip` and `…-macos-intel.zip` (a zip only to keep the executable bit). It
+carries this Multiplayer build and the test mod built against it, because the test mod reflects into Multiplayer
+internals. The tester instructions are in the release notes
 ([integration-notes.md](../../.github/workflows/integration-notes.md)). For a pull request, add the `live-tests`
-label: `pr-livetests.yml` then attaches the same downloads as workflow artifacts, rebuilt on every push while
-the label stays.
-
-**Your own build.** Build Multiplayer and the test mod (`dotnet build Source/LiveTests/LiveTests.csproj`, output
-in `artifacts/live-tests/mod`), publish the runner, then point it at both:
+label: `pr-livetests.yml` then attaches the same downloads as workflow artifacts, rebuilt on every push while the
+label stays. Both build them with the wrapper:
 
 ```sh
-dotnet publish Source/LiveTestsRunner -c Release -r osx-arm64 --self-contained \
-  -p:PublishSingleFile=true -p:PublishTrimmed=true -o artifacts/livetests-runner/osx-arm64
-artifacts/livetests-runner/osx-arm64/multiplayer-livetests --multiplayer "$PWD" \
-  --test-mod "$PWD/artifacts/live-tests/mod" --work-dir "$PWD/artifacts/livetests-work"
+dotnet msbuild Source/LiveTests/livetests.proj -t:Bundle -p:LiveTestsMods=<packaged Multiplayer folder> \
+  -p:LiveTestsStamp=<version> -p:LiveTestsOutput=<folder>
 ```
 
-`--keep-open` leaves both games running for inspection; `multiplayer-livetests cleanup` closes them and undoes
-the mod changes afterwards.
+The first build fetches the pinned harness commit into a per-user cache, which needs `git`.
 
-**Compatibility suites.** Without `--suite` the runner runs Multiplayer's own cases (`core`). Each other suite
-checks Multiplayer Compatibility against one mod, and only runs when asked for; `--help` lists them. A suite finds
-its mods in the game's `Mods` folder or the Steam Workshop folder, skipping copies made for another game version;
-`--mod <dir>` gives a folder instead, which needs neither Steam nor a subscription. `--mod` also works with
-`core`, to run Multiplayer's cases next to other mods.
+**Your own build.** Build Multiplayer, then the runner and the test mod against it, and point the runner at both:
 
 ```sh
-multiplayer-livetests --suite common-sense
-multiplayer-livetests --suite allow-tool --mod <HugsLib 1.7 port> --mod <Allow Tool 1.7 port>
+dotnet msbuild Source/LiveTests/livetests.proj -t:Build
+dotnet artifacts/livetests/runner/multiplayer-livetests.dll --mod "$PWD" \
+  --test-mod artifacts/livetests/testmod --work-dir artifacts/livetests-work
 ```
 
-Every suite joins, checks that compat initialized for the mod on both peers, and fails on any error compat logs
-while patching. Its own cases then use the test mod's generic actions (`GenericCases.cs`): the runner writes each
-request to a file, because debug actions take no arguments. A case presses a button, calls a mod method or uses a
-designator on one peer, as a player would, then compares everything the named things save, plus thing counts,
-areas and designations, on both peers. A sync patch that is missing changes only the presser's game, and the case
-fails. A case that needs a DLC names it (`new(name, run, Dlc.Royalty)`); when that DLC is not loaded on both
-peers, because it is not installed or `--dlc` left it out, the case is reported as **BLOCKED** without running, and
-the run can still pass. Mods often use a DLC for only part of their features, so the gate is per case, not per
-suite. A later case that relies on what a DLC case set up must name the same DLC.
-
-Some compat patches watch a field only while a gizmo or window draws: its prefix starts watching, a slider or list
-changes the field, its postfix sends the change. A `Live: gui` request runs in a real OnGUI event, draws the gizmo
-(a window is drawn by the game) and changes the field in a postfix that runs before every other postfix, where the
-slider would have changed it. RimWorld 1.7 runs no OnGUI for a covered or minimized game window, so such a case needs
-both game windows visible; otherwise it is **BLOCKED**, the cases after it are not run, and the runner exits with 4. [COMPAT-COVERAGE.md](COMPAT-COVERAGE.md) ranks the patched mods by popularity and lists the suites and what
-they found.
-
-**What it changes, and how that is undone.** Profiles, saves and logs stay in the work directory. In the game's
-`Mods` folder it creates `zz-mplivetest-*` links, and it moves aside any *local* copy of a mod it links (a second
-local folder with the same package ID makes RimWorld log an error and load whichever it lists first; Workshop
-copies get a `_steam` ID and can stay). A local Harmony is used as-is. Each change is written to
-`state/journal.json` before it is made, and undone in reverse at the end of the run, on Ctrl+C, SIGTERM/SIGHUP
-or a closed console window, and otherwise by the next start or `cleanup`. A link is only removed while it still
-points where the journal says; a parked folder is never restored over a new one.
+`--keep-open` leaves both games running for inspection; `multiplayer-livetests cleanup` closes them and undoes the
+mod changes afterwards. `--mod` also runs the core cases next to other mods. What the runner changes in the game's
+`Mods` folder and how it is undone, the exit codes and the options are in the harness's README. To change the
+harness and these cases together, set `LiveTestsHarnessSource` to a harness checkout.
 
 **Log errors.** Any ERROR/FATAL line or `MpServerLog Error:` fails the run unless it matches a pattern in
-[known-issues.json](known-issues.json), which reports it as a known issue instead. Delete an entry once its bug is
-fixed, so a regression fails again.
+[known-issues.json](known-issues.json) or in the harness's own list, which reports it as a known issue instead.
+Delete an entry once its bug is fixed, so a regression fails again.
 
-Exit codes: 0 pass, 1 failure, 2 setup problem, 3 interrupted, 4 blocked (a case could not run on this machine). Current 1.7 builds ignore `-logFile` and log to
-stdout, which the runner captures into `<role>.log`.
+Current 1.7 builds ignore `-logFile` and log to stdout, which the runner captures into `<role>.log`.
 
-The Python scripts (`session.py`, `run_suite.py`) are the earlier harness. They remain only because the trace
-benchmark still imports them; new cases go into the runner's `Suite.cs`.
-
-Run the runner's own checks without starting the game:
-
-```sh
-dotnet test Source/LiveTestsRunner.Tests
-```
-
-This suite needs native game processes and is intentionally separate from
-`run-local-tests.sh`, which runs assembly probes without starting RimWorld.
+This suite needs native game processes and is intentionally separate from `run-local-tests.sh`, which runs assembly
+probes without starting RimWorld.

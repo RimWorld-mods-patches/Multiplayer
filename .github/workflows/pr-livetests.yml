@@ -54,12 +54,14 @@ jobs:
         mkdir -p artifacts/mod/Multiplayer
         mv About/ 1.7/ Defs/ Languages/ Textures/ LoadFolders.xml artifacts/mod/Multiplayer/
 
+    # Fetches the live-test harness pinned in Source/LiveTests/livetests.proj and builds one runner per OS with this
+    # Multiplayer build inside, because the test mod reflects into its internals.
     - name: Package live tests
-      uses: ./.github/actions/package-livetests
-      with:
-        mod-dir: artifacts/mod/Multiplayer
-        stamp: ${{ steps.vars.outputs.stamp }}
-        output-dir: artifacts/livetests-downloads
+      run: >-
+        dotnet msbuild Source/LiveTests/livetests.proj -t:Bundle
+        "-p:LiveTestsMods=$PWD/artifacts/mod/Multiplayer"
+        "-p:LiveTestsStamp=${{ steps.vars.outputs.stamp }}"
+        "-p:LiveTestsOutput=$PWD/artifacts/livetests-downloads"
 
     # One artifact per OS so a tester downloads only theirs.
     - name: Upload Windows runner

@@ -9,7 +9,7 @@ using RimWorld.Planet;
 using Verse;
 using MP = Multiplayer.Client.Multiplayer;
 
-namespace Multiplayer.LiveTests;
+namespace LiveTests;
 
 public static partial class Actions
 {
