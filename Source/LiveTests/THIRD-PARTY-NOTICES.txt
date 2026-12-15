@@ -3,4 +3,4 @@ The Multiplayer live tests also embed:
 
 Multiplayer (rwmt.multiplayer) - https://github.com/rwmt/Multiplayer
 MIT License, Copyright (c) 2018 Zetrith
-Copyright (c) 2026 Alexey Nikitin, Roman Golovin
+Copyright (c) 2026 Aleksei Nikitin, Roman Golovin
