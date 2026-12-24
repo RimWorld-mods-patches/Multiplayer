@@ -94,4 +94,25 @@ namespace Multiplayer.Client
                 __instance.WorldDrawLayers.Clear();
         }
     }
+
+    /// <summary>
+    /// Vanilla <see cref="LongEventHandler"/> waits for a GUI Repaint before running
+    /// synchronous long events (<c>ShouldWaitUntilDisplayed</c>). The headless arbiter
+    /// (-batchmode -nographics) never gets Repaint, so events like
+    /// GeneratingMapForNewEncounter stall forever and freeze the sim for everyone.
+    /// </summary>
+    [HarmonyPatch(typeof(LongEventHandler), nameof(LongEventHandler.UpdateCurrentSynchronousEvent))]
+    static class ArbiterSkipLongEventDisplayWait
+    {
+        // Runs first, so prefixes that check ShouldWaitUntilDisplayed see the event as displayed.
+        [HarmonyPriority(Priority.First)]
+        static void Prefix()
+        {
+            if (!Multiplayer.arbiterInstance) return;
+
+            var ev = LongEventHandler.currentEvent;
+            if (ev != null)
+                ev.alreadyDisplayed = true;
+        }
+    }
 }
