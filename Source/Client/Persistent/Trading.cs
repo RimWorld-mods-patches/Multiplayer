@@ -461,7 +461,7 @@ namespace Multiplayer.Client
 
                 if (trade != null)
                 {
-                    if (playerNegotiator.Map == Find.CurrentMap && playerNegotiator.CurJob.loadID == SyncMethods.tradeJobStartedByMe)
+                    if (playerNegotiator.Map == Find.CurrentMap && playerNegotiator.CurJob?.loadID == SyncMethods.tradeJobStartedByMe)
                     {
                         SyncMethods.tradeJobStartedByMe = -1;
                         trade.OpenWindow();
