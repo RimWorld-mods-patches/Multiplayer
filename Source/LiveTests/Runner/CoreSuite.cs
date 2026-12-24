@@ -40,7 +40,7 @@ internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToke
 
     public override async Task RunAsync()
     {
-        await Step("MP01", Connect);
+        await Step("MP01", () => Connect());
         await Step("MP02", async () =>
         {
             await host.InvokeAsync("setup stockpile", ct);
@@ -155,13 +155,13 @@ internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToke
 
     private async Task<JsonNode> Maps()
     {
-        await host.InvokeAsync("second map", ct);
+        await host.RequestAsync("new map", "map_created", new JsonObject { ["name"] = "second", ["size"] = 75 }, ct, 120);
         var both = await WaitPair(p => I(p[0], "second_map_id") >= 0 && p.All(v => v["maps"]?.AsArray().Count == 2), 120);
         int first = I(both[0], "map_id"), second = I(both[0], "second_map_id");
         static JsonObject ById(JsonObject value, int id) =>
             value["maps"]!.AsArray().Select(m => m!.AsObject()).First(m => I(m, "id") == id);
 
-        await client.InvokeAsync("view second map", ct);
+        await client.RequestAsync("view", "view_requested", new JsonObject { ["map"] = "second" }, ct);
         var split = await WaitPair(p => p.All(v => I(ById(v, first), "viewers") == 1 && I(ById(v, second), "viewers") == 1));
         await host.InvokeAsync("resume first map", ct);
         var advancing = await WaitPair(p => p.Select((v, i) =>
@@ -170,7 +170,7 @@ internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToke
         var paused = await WaitPair(p => p.All(v => v["maps"]!.AsArray().All(m => (string?)m!["speed"] == "Paused")));
         if (paused.Select((v, i) => I(ById(v, second), "ticks") != I(ById(split[i], second), "ticks")).Any(x => x))
             throw new CaseFailure("Paused second map advanced with the first map");
-        await client.InvokeAsync("view first map", ct);
+        await client.RequestAsync("view", "view_requested", new JsonObject { ["map_id"] = first }, ct);
         var together = await WaitPair(p => p.All(v => I(ById(v, first), "viewers") == 2 && I(ById(v, second), "viewers") == 0));
         return new JsonObject
         {

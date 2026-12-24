@@ -17,7 +17,7 @@ namespace LiveTests;
 public sealed class FixtureState : GameComponent
 {
     public int mapId = -1, thingId = -1, zoneId = -1, sequence;
-    public int generatedPawnId = -1, secondMapId = -1;
+    public int generatedPawnId = -1;
     public FixtureState(Game game) { }
     public override void ExposeData()
     {
@@ -26,25 +26,23 @@ public sealed class FixtureState : GameComponent
         Scribe_Values.Look(ref zoneId, "mpLiveZone", -1);
         Scribe_Values.Look(ref sequence, "mpLiveSequence");
         Scribe_Values.Look(ref generatedPawnId, "mpLivePawn", -1);
-        Scribe_Values.Look(ref secondMapId, "mpLiveSecondMap", -1);
     }
 }
 
-// Multiplayer's own cases: a forbidden steel stack in a stockpile, a generated pawn and a second map, all changed through
-// synced methods and compared in every snapshot.
+// Multiplayer's own cases: a forbidden steel stack in a stockpile, and a generated pawn, changed through synced
+// methods and compared in every snapshot, with the second map that the harness's "new map" makes.
 public static partial class Actions
 {
-    private static FixtureState State => Current.Game.GetComponent<FixtureState>();
-    private static Map Map => Find.Maps.First(m => m.uniqueID == State.mapId);
-    private static Thing Stack => Map.listerThings.AllThings.First(t => t.thingIDNumber == State.thingId);
-    private static Zone_Stockpile Stockpile => (Zone_Stockpile)Map.zoneManager.AllZones.First(z => z.ID == State.zoneId);
+    private static FixtureState Fixture => Current.Game.GetComponent<FixtureState>();
+    private static Map Map => Find.Maps.First(m => m.uniqueID == Fixture.mapId);
+    private static Thing Stack => Map.listerThings.AllThings.First(t => t.thingIDNumber == Fixture.thingId);
+    private static Zone_Stockpile Stockpile => (Zone_Stockpile)Map.zoneManager.AllZones.First(z => z.ID == Fixture.zoneId);
 
     static partial void RegisterCasePack()
     {
         Sync.RegisterSyncMethod(typeof(Actions), nameof(CreateFixture)).SetContext(SyncContext.CurrentMap);
         Sync.RegisterSyncMethod(typeof(Actions), nameof(AddToStack)).SetContext(SyncContext.CurrentMap);
         Sync.RegisterSyncMethod(typeof(Actions), nameof(GeneratePawn)).SetContext(SyncContext.CurrentMap);
-        Sync.RegisterSyncMethod(typeof(Actions), nameof(GenerateSecondMap)).SetContext(SyncContext.CurrentMap);
         SnapshotFields.Add(FixtureSnapshot);
     }
 
@@ -62,7 +60,7 @@ public static partial class Actions
         snapshot["stack_count"] = stack?.stackCount ?? -1;
         snapshot["allows_steel"] = zone?.settings.filter.Allows(ThingDefOf.Steel);
         snapshot["generated_pawn"] = GeneratedPawnSnapshot(map, state);
-        snapshot["second_map_id"] = state?.secondMapId ?? -1;
+        snapshot["second_map_id"] = state != null && Named.maps.TryGetValue("second", out var second) ? second : -1;
         snapshot["pawns"] = map?.mapPawns.FreeColonists.OrderBy(p => p.thingIDNumber)
             .Select(p => new { id = p.thingIDNumber, name = p.Name.ToStringFull }).ToArray();
     }
@@ -74,7 +72,7 @@ public static partial class Actions
     public static void CreateFixture()
     {
         Require(MP.ExecutingCmds, "Fixture must execute through Multiplayer synchronization");
-        Require(State.thingId == -1, "Fixture exists; start a fresh run before setup");
+        Require(Fixture.thingId == -1, "Fixture exists; start a fresh run before setup");
         var map = Find.CurrentMap;
         var cell = GenRadial.RadialCellsAround(map.Center, 15, true).First(c =>
             c.InBounds(map) && c.Standable(map) && map.zoneManager.ZoneAt(c) == null && c.GetThingList(map).Count == 0);
@@ -86,11 +84,11 @@ public static partial class Actions
         thing.stackCount = 17;
         GenSpawn.Spawn(thing, cell, map);
         thing.SetForbidden(true, false);
-        State.mapId = map.uniqueID;
-        State.thingId = thing.thingIDNumber;
-        State.zoneId = zone.ID;
-        State.sequence = 1;
-        Emit("fixture_applied", new { State.mapId, State.thingId, State.zoneId });
+        Fixture.mapId = map.uniqueID;
+        Fixture.thingId = thing.thingIDNumber;
+        Fixture.zoneId = zone.ID;
+        Fixture.sequence = 1;
+        Emit("fixture_applied", new { Fixture.mapId, Fixture.thingId, Fixture.zoneId });
     }
 
     [DebugAction(Category, "Live: add stack", allowedGameStates = AllowedGameStates.PlayingOnMap)]
@@ -102,8 +100,8 @@ public static partial class Actions
         Require(MP.ExecutingCmds, "Stack change must execute through Multiplayer synchronization");
         Require(Stack.stackCount < Stack.def.stackLimit, "Fixture stack full");
         Stack.stackCount++;
-        State.sequence++;
-        Emit("stack_applied", new { State.sequence, count = Stack.stackCount });
+        Fixture.sequence++;
+        Emit("stack_applied", new { Fixture.sequence, count = Stack.stackCount });
     }
 
     [DebugAction(Category, "Live: disallow steel", allowedGameStates = AllowedGameStates.PlayingOnMap)]
@@ -131,6 +129,6 @@ public static partial class Actions
         var expected = method.Invoke(null, args);
         for (var i = 0; i < 100; i++)
             Require(ReferenceEquals(expected, method.Invoke(null, args)), "Repeated lookup did not reuse cached value");
-        Emit("cache_checked", new { lookups = 101, State.zoneId });
+        Emit("cache_checked", new { lookups = 101, Fixture.zoneId });
     }
 }
