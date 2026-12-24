@@ -160,14 +160,32 @@ namespace Multiplayer.Client.AsyncTime
     [HarmonyPatch(typeof(TickManager), nameof(TickManager.Notify_GeneratedPotentiallyHostileMap))]
     static class GeneratedHostileMapPatch
     {
+        // Skip vanilla TickManager.Pause() — it only mutates local CurTimeSpeed and desyncs under MP.
         static bool Prefix() => Multiplayer.Client == null;
 
         static void Postfix()
         {
             if (Multiplayer.Client == null) return;
 
-            // The newly generated map
-            Find.Maps.LastOrDefault()?.AsyncTime().slower.SignalForceNormalSpeedShort();
+            // The newly generated map (same on every peer; runs inside the encounter long event).
+            var map = Find.Maps.LastOrDefault();
+            if (map == null) return;
+
+            map.AsyncTime().slower.SignalForceNormalSpeedShort();
+
+            // Mirror ReceiveLetterPause: apply DesiredTimeSpeed pause instead of unsynced TickManager.Pause().
+            if (Multiplayer.GameComp.asyncTime)
+            {
+                var async = map.AsyncTime();
+                async.DesiredTimeSpeed = TimeSpeed.Paused;
+                Multiplayer.GameComp.ResetAllTimeVotes(async.TickableId);
+            }
+            else
+            {
+                Multiplayer.AsyncWorldTime.SetTimeEverywhere(TimeSpeed.Paused);
+                foreach (var tickable in TickPatch.AllTickables)
+                    Multiplayer.GameComp.ResetAllTimeVotes(tickable.TickableId);
+            }
         }
     }
 
