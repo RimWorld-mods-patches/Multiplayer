@@ -220,7 +220,8 @@ namespace Multiplayer.Client
         public static bool ShouldHandle()
         {
 #if DEBUG
-            return !Event.current.shift;
+            // Event.current is null outside OnGUI, such as on the headless arbiter.
+            return Event.current == null || !Event.current.shift;
 #else
             return true;
 #endif
