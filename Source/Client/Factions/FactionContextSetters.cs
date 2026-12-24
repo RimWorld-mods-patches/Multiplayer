@@ -46,6 +46,21 @@ static class MapGenFactionPatch
         if (caravan != null)
             return caravan.Faction;
 
+        // PlayerControlledCaravanAt uses Faction.OfPlayer. Under multifaction the long-event
+        // body may run as another faction, or ParentFaction may still be
+        // unset — accept any ownable player caravan on the tile.
+        if (Multiplayer.Client != null)
+        {
+            for (int i = 0; i < worldObjectsHolder.Caravans.Count; i++)
+            {
+                var c = worldObjectsHolder.Caravans[i];
+                if (c.Tile != tile) continue;
+                if (c.Faction is { IsPlayer: true } f &&
+                    f != Multiplayer.WorldComp?.spectatorFaction)
+                    return f;
+            }
+        }
+
         var transporters = worldObjectsHolder.TravellingTransporters.Find(t => t.destinationTile == tile && t.Faction is { IsPlayer: true });
         if (transporters != null)
             return transporters.Faction;
