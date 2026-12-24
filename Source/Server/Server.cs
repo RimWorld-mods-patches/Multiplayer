@@ -6,7 +6,6 @@ using Multiplayer.Common.Util;
 Directory.SetCurrentDirectory(AppContext.BaseDirectory);
 
 const string settingsFile = "settings.toml";
-const string stopCmd = "stop";
 const string saveFile = "save.zip";
 
 var settings = new ServerSettings
@@ -117,22 +116,15 @@ if (settings.lan)
 
 server.StartServer();
 
-while (server.running)
+// Console.KeyAvailable throws when input is redirected, so a thread waits for the commands.
+new Thread(() =>
 {
-    if (Console.KeyAvailable)
-    {
-        var cmd = Console.ReadLine();
-        if (cmd != null)
-            server.Enqueue(() => server.HandleChatCommand(consoleSource, cmd));
+    while (server.running && Console.ReadLine() is { } command)
+        server.Enqueue(() => server.HandleChatCommand(consoleSource, command));
+}) { IsBackground = true, Name = "Console command reader" }.Start();
 
-        if (cmd == stopCmd)
-            break;
-    }
-    else
-    {
-        Thread.Sleep(50);
-    }
-}
+while (server.running)
+    Thread.Sleep(50);
 
 class ConsoleSource : IChatSource
 {
