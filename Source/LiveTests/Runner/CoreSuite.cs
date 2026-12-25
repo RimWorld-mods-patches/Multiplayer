@@ -145,7 +145,8 @@ internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToke
     private async Task<JsonNode> Rejoin()
     {
         var before = await WaitPair();
-        await client.InvokeAsync("rejoin", ct);
+        // While it rejoins, the client has no game for a moment and can't answer for its state.
+        await client.EventAsync("rejoin", "fixture_loaded", ct, 60);
         var after = await WaitPair(p => (bool?)p[1]["rejoin_reconstructed"] == true
             && I(p[1], "last_valid_tick") >= I(before[1], "last_valid_tick"), 120);
         if (!FixturesEqual(before[0], after[0]))

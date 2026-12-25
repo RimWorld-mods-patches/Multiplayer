@@ -19,6 +19,7 @@ public sealed class FixtureState : GameComponent
     public int mapId = -1, thingId = -1, zoneId = -1, sequence;
     public int generatedPawnId = -1;
     public FixtureState(Game game) { }
+    public override void FinalizeInit() => Actions.EmitFixtureLoaded();
     public override void ExposeData()
     {
         Scribe_Values.Look(ref mapId, "mpLiveMap", -1);
@@ -37,6 +38,8 @@ public static partial class Actions
     private static Map Map => Find.Maps.First(m => m.uniqueID == Fixture.mapId);
     private static Thing Stack => Map.listerThings.AllThings.First(t => t.thingIDNumber == Fixture.thingId);
     private static Zone_Stockpile Stockpile => (Zone_Stockpile)Map.zoneManager.AllZones.First(z => z.ID == Fixture.zoneId);
+
+    internal static void EmitFixtureLoaded() => Emit("fixture_loaded", new { timer = TickPatch.Timer });
 
     static partial void RegisterCasePack()
     {
