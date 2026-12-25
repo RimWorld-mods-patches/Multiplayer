@@ -114,7 +114,6 @@ namespace Multiplayer.Client
 
             if (GenCommandLine.CommandLineArgPassed("arbiter"))
             {
-                ArbiterWindowFix.Run();
                 arbiterInstance = true;
             }
 

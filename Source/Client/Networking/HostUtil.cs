@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -224,7 +225,8 @@ namespace Multiplayer.Client
             if (arbiterNet == null) throw new Exception("Failed to setup Arbiter network.");
             Multiplayer.LocalServer.netManagers.Add(arbiterNet);
 
-            string args = $"-batchmode -nographics -arbiter -logfile arbiter_log.txt -connect=127.0.0.1:{arbiterNet.Port}";
+            // -NoFileLog: the arbiter would otherwise overwrite the Player.log of this game
+            string args = $"-headless -NoFileLog -arbiter -connect=127.0.0.1:{arbiterNet.Port}";
 
             if (GenCommandLine.TryGetCommandLineArg("savedatafolder", out string saveDataFolder))
                 args += $" \"-savedatafolder={saveDataFolder}\"";
@@ -241,10 +243,14 @@ namespace Multiplayer.Client
 
             try
             {
-                Multiplayer.session.arbiter = Process.Start(
-                    arbiterInstancePath,
-                    args
-                );
+                var log = new FileStream(Path.Combine(GenFilePaths.SaveDataFolderPath, "arbiter_log.txt"),
+                    FileMode.Create, FileAccess.Write, FileShare.ReadWrite, bufferSize: 0);
+
+                // Without an output to write to, a headless game on Windows opens a console window
+                var arbiter = Process.Start(new ProcessStartInfo(arbiterInstancePath, args) { RedirectStandardOutput = true });
+                Multiplayer.session.arbiter = arbiter;
+                arbiter?.StandardOutput.BaseStream.CopyToAsync(log)
+                    .ContinueWith(_ => log.Dispose(), TaskScheduler.Default);
             }
             catch (Exception ex)
             {

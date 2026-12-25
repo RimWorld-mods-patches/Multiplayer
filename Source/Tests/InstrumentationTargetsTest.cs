@@ -13,7 +13,7 @@ public class InstrumentationTargetsTest
         }
 
         /// <summary>
-        /// Stands in for ArbiterWindowFix.SetParent, the declaration that aborts the real action.
+        /// Stands in for the client's own extern methods, which abort the real action.
         ///
         /// Declared but never called, so it needs no library at run time and behaves the same on every
         /// platform. What matters is only that reflection reports it as extern.
