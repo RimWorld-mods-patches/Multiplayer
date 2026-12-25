@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Diagnostics;
-using LudeonTK;
 using Multiplayer.Client.Networking;
 using Multiplayer.Client.Util;
 using Multiplayer.Common;
@@ -133,20 +132,17 @@ namespace Multiplayer.Client
                 TickPatch.tickUntil = remoteTickUntil;
         }
 
-        [TweakValue("Multiplayer")] public static bool consistentCommandOrder = true;
         public void ScheduleCommand(ScheduledCommand cmd)
         {
             MpLog.Debug(cmd.ToString());
-            dataSnapshot.MapCmds.GetOrAddNew(cmd.mapId).Add(cmd);
+
+            // Commands for the world and all maps share one list and one queue, to run in the order the server sent them
+            // both now and when they are replayed (#733)
+            dataSnapshot.MapCmds.GetOrAddNew(ScheduledCommand.Global).Add(cmd);
 
             if (Current.ProgramState != ProgramState.Playing) return;
 
-            // Minimal code impact fix for #733. Having all the commands be added to a single queue gets rid of the
-            // out-of-order execution problem.
-            if (cmd.mapId == ScheduledCommand.Global || consistentCommandOrder)
-                Multiplayer.AsyncWorldTime.Cmds.Enqueue(cmd);
-            else
-                cmd.GetMap()?.AsyncTime().Cmds.Enqueue(cmd);
+            Multiplayer.AsyncWorldTime.Cmds.Enqueue(cmd);
         }
 
         public void Update()

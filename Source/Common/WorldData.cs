@@ -14,7 +14,9 @@ public class WorldData
     public byte[]? sessionData; // Compressed semi persistent data
     public Dictionary<int, byte[]> mapData = new(); // Map id to compressed map data
 
-    public Dictionary<int, List<byte[]>> mapCmds = new(); // Map id to serialized cmds list
+    // Serialized cmds since the last join point. Cmds for every map are in the ScheduledCommand.Global list, in the order
+    // they were sent. Only data saved by older versions has lists by map id.
+    public Dictionary<int, List<byte[]>> mapCmds = new();
     public Dictionary<int, List<byte[]>>? tmpMapCmds;
     public int lastJoinPointAtTick = -1;
 
