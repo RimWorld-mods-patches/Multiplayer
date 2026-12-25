@@ -15,7 +15,8 @@ internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToke
 
     // The stockpile, pawn and map fixture of TestMod/CoreActions.cs.
     protected override string[] FixtureKeys =>
-        ["map_id", "thing_id", "zone_id", "sequence", "stack_count", "allows_steel", "pawns", "generated_pawn", "second_map_id"];
+        ["map_id", "thing_id", "zone_id", "sequence", "stack_count", "allows_steel", "pawns", "generated_pawn", "second_map_id",
+            "command_order"];
 
     public override List<CaseResult> Cases { get; } =
     [
@@ -36,6 +37,8 @@ internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToke
         new("MP15", "Desync detector catches an intentional mismatch"),
         new("MP16", "Harmony 3 ritual hooks are installed for both widget types"),
         new("MP17", "Fresh connection replays commands since the join point"),
+        new("MP18", "Commands of one tick, for two maps and the world, replay in the host's order without a new join point"),
+        new("MP19", "Fresh connection loads a new join point, as a player's join normally does"),
     ];
 
     public override async Task RunAsync()
@@ -66,6 +69,8 @@ internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToke
         await Step("MP13", Maps);
         await Step("MP14", async () => Arr(await Both(p => p.EventAsync("marker cleanup", "markers_checked", ct))));
         await Step("MP17", Reconnect);
+        await Step("MP18", SameTickCommands);
+        await Step("MP19", JoinAtNewJoinPoint);
         // Intentional divergence must be the final case: later pair checks would be meaningless.
         await Step("MP15", Desync);
     }
@@ -182,6 +187,13 @@ internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToke
     private async Task<JsonNode> Reconnect()
     {
         var before = await WaitPair();
+        var after = await LeaveAndJoin(before);
+        return new JsonObject { ["before"] = Arr(before), ["after"] = Arr(after) };
+    }
+
+    // The client goes to the main menu and joins as a new player; the fixture must survive it.
+    private async Task<JsonObject[]> LeaveAndJoin(JsonObject[] before)
+    {
         await client.EventAsync("disconnect", "disconnected", ct);
         await Until(async () => (await host.SnapshotAsync(ct))["players"]!.AsArray().Count == 1, 30,
             "Server did not observe the client disconnect");
@@ -194,7 +206,62 @@ internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToke
             120);
         if (!FixturesEqual(before[0], after[0]))
             throw new CaseFailure("Fresh connection lost fixture state");
-        return new JsonObject { ["before"] = Arr(before), ["after"] = Arr(after) };
+        return after;
+    }
+
+    /// <summary>The server makes no new join point for a joining player until this many work ticks after the last one.</summary>
+    private const int JoinPointCooldown = 30;
+
+    private async Task<int> JoinPointAge() => I(await host.EventAsync("join point age", "join_point_age", ct), "work_ticks");
+
+    private Task<JsonObject> JoinPointOnJoin(bool on) =>
+        host.RequestAsync("join point on join", "join_point_on_join", new JsonObject { ["on"] = on }, ct);
+
+    // Runs on, so that Multiplayer compares the random states of both games after the join as well.
+    private Task<JsonObject[]> RunOn(JsonObject[] from) => RunPairUntil(p =>
+        p.Select((v, i) => I(v, "game_tick") >= I(from[i], "game_tick") + 180).All(x => x)
+        && I(p[1], "last_valid_tick") > I(from[1], "last_valid_tick"));
+
+    // Joining would make a join point, but the game stays paused, so the last one stays too young for another and the
+    // client replays the three commands. Each order of them leaves another stack count: map, world, map is (n + 1) * 2 + 3.
+    private async Task<JsonNode> SameTickCommands()
+    {
+        var before = await WaitPair();
+        await JoinPointOnJoin(true);
+        await Both(p => p.EventAsync("arm reload", "reload_armed", ct));
+        await host.InvokeAsync("save reload", ct);
+        var joinPoint = await WaitPair(p => p.Select((v, i) => (bool?)v["reload_reconstructed"] == true
+            && I(v, "snapshot_tick") > I(before[i], "snapshot_tick")).All(x => x), 90);
+        await host.EventAsync("same tick commands", "same_tick_commands_sent", ct);
+        var expected = (I(before[0], "stack_count") + 1) * 2 + 3;
+        var applied = await WaitPair(p => p.All(v => v["command_order"]?.AsArray().Count == 3 && I(v, "stack_count") == expected));
+        var ticks = applied[0]["command_order"]!.AsArray().Select(c => ((string)c!).Split('@')[1]).Distinct().Count();
+        if (ticks != 1)
+            throw new CaseFailure("The commands did not run on one tick: " + applied[0]["command_order"]!.ToJsonString());
+
+        if (await JoinPointAge() is var age && age >= JoinPointCooldown)
+            throw new CaseFailure($"The join point is {age} work ticks old, so the client would get a new one");
+        var after = await LeaveAndJoin(applied);
+        if (after.Any(v => I(v, "snapshot_tick") != I(joinPoint[0], "snapshot_tick")))
+            throw new CaseFailure("The server made a new join point, so the client replayed no commands");
+        var ran = await RunOn(after);
+        return new JsonObject
+        {
+            ["join_point"] = Arr(joinPoint), ["applied"] = Arr(applied), ["after"] = Arr(after), ["ran"] = Arr(ran)
+        };
+    }
+
+    private async Task<JsonNode> JoinAtNewJoinPoint()
+    {
+        var before = await WaitPair();
+        if (await JoinPointAge() is var age && age < JoinPointCooldown)
+            throw new CaseFailure($"The last join point is only {age} work ticks old, so the client would not get a new one");
+        var after = await LeaveAndJoin(before);
+        if (after.Select((v, i) => I(v, "snapshot_tick") <= I(before[i], "snapshot_tick")).Any(x => x))
+            throw new CaseFailure("The server made no new join point");
+        var ran = await RunOn(after);
+        await JoinPointOnJoin(false);
+        return new JsonObject { ["before"] = Arr(before), ["after"] = Arr(after), ["ran"] = Arr(ran) };
     }
 
     private async Task<JsonNode> Desync()

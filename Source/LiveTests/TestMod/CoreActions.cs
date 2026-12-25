@@ -18,6 +18,8 @@ public sealed class FixtureState : GameComponent
 {
     public int mapId = -1, thingId = -1, zoneId = -1, sequence;
     public int generatedPawnId = -1;
+    // Where each same-tick command ran and at which of Multiplayer's timer ticks, in the order they ran.
+    public List<string> commandOrder = new();
     public FixtureState(Game game) { }
     public override void FinalizeInit() => Actions.EmitFixtureLoaded();
     public override void ExposeData()
@@ -27,6 +29,8 @@ public sealed class FixtureState : GameComponent
         Scribe_Values.Look(ref zoneId, "mpLiveZone", -1);
         Scribe_Values.Look(ref sequence, "mpLiveSequence");
         Scribe_Values.Look(ref generatedPawnId, "mpLivePawn", -1);
+        Scribe_Collections.Look(ref commandOrder, "mpLiveCommandOrder", LookMode.Value);
+        commandOrder ??= new List<string>();
     }
 }
 
@@ -46,6 +50,8 @@ public static partial class Actions
         Sync.RegisterSyncMethod(typeof(Actions), nameof(CreateFixture)).SetContext(SyncContext.CurrentMap);
         Sync.RegisterSyncMethod(typeof(Actions), nameof(AddToStack)).SetContext(SyncContext.CurrentMap);
         Sync.RegisterSyncMethod(typeof(Actions), nameof(GeneratePawn)).SetContext(SyncContext.CurrentMap);
+        Sync.RegisterSyncMethod(typeof(Actions), nameof(AddFromMap));
+        Sync.RegisterSyncMethod(typeof(Actions), nameof(DoubleFromWorld));
         SnapshotFields.Add(FixtureSnapshot);
     }
 
@@ -62,6 +68,7 @@ public static partial class Actions
         snapshot["sequence"] = state?.sequence ?? -1;
         snapshot["stack_count"] = stack?.stackCount ?? -1;
         snapshot["allows_steel"] = zone?.settings.filter.Allows(ThingDefOf.Steel);
+        snapshot["command_order"] = state?.commandOrder.ToArray();
         snapshot["generated_pawn"] = GeneratedPawnSnapshot(map, state);
         snapshot["second_map_id"] = state != null && Named.maps.TryGetValue("second", out var second) ? second : -1;
         snapshot["pawns"] = map?.mapPawns.FreeColonists.OrderBy(p => p.thingIDNumber)

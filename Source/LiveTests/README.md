@@ -7,7 +7,7 @@ downloads the version the harness pins.
 
 | Path | What it is |
 |---|---|
-| `Runner/CoreSuite.cs` | The `core` suite, MP01–MP17 |
+| `Runner/CoreSuite.cs` | The `core` suite, MP01–MP19 |
 | `TestMod/` | Its actions in the test mod: the stockpile and pawn fixture, the marker, ritual and desync cases |
 | `livetests.proj` | The harness pin (repository, version, commit) and this repo's settings |
 | `livetests-wrapper.targets` | The harness's wrapper, copied unchanged |
@@ -30,6 +30,11 @@ It also checks all ten live Harmony 3 ritual registrations. Full ritual assignme
 scenarios need Ideology/Anomaly; unavailable DLC is reported as **BLOCKED**, never
 as a passing ritual test. Fresh-connection catch-up verifies replay of the pawn/map
 fixtures after a complete disconnect and new connection with a new server player ID.
+
+A joining client either loads a new join point or replays the commands since the last one. The harness hosts without
+Multiplayer's default of making one for each join, so MP18 and MP19 switch it on. In MP18 the last join point is too
+young for a new one, and the client replays three commands of one tick, for two maps and the world: any other order
+than the host's leaves another stack count. In MP19 the client gets a new join point.
 
 Labelled long events (connecting, hosting, join points) run without waiting for their loading window to be
 drawn, because RimWorld 1.7's engine does not repaint a covered window; see [FINDINGS.md](FINDINGS.md).
