@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using HarmonyLib;
 using LudeonTK;
 using Multiplayer.API;
 using Multiplayer.Client;
@@ -45,8 +46,12 @@ public static partial class Actions
 
     internal static void EmitFixtureLoaded() => Emit("fixture_loaded", new { timer = TickPatch.Timer });
 
+    private static void EmitMainMenu() => Emit("main_menu", new { });
+
     static partial void RegisterCasePack()
     {
+        new Harmony("rwmt.live-tests.main-menu").Patch(AccessTools.Method(typeof(Root_Entry), nameof(Root_Entry.Start)),
+            postfix: new HarmonyMethod(typeof(Actions), nameof(EmitMainMenu)));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(CreateFixture)).SetContext(SyncContext.CurrentMap);
         Sync.RegisterSyncMethod(typeof(Actions), nameof(AddToStack)).SetContext(SyncContext.CurrentMap);
         Sync.RegisterSyncMethod(typeof(Actions), nameof(GeneratePawn)).SetContext(SyncContext.CurrentMap);

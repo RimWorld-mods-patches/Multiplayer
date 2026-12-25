@@ -194,11 +194,10 @@ internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToke
     // The client goes to the main menu and joins as a new player; the fixture must survive it.
     private async Task<JsonObject[]> LeaveAndJoin(JsonObject[] before)
     {
-        await client.EventAsync("disconnect", "disconnected", ct);
+        // Until the client is at the main menu, it has no game but still counts as playing, and can't answer for its state.
+        await client.EventAsync("disconnect", "main_menu", ct, 60);
         await Until(async () => (await host.SnapshotAsync(ct))["players"]!.AsArray().Count == 1, 30,
             "Server did not observe the client disconnect");
-        await Until(async () => (bool?)(await client.SnapshotAsync(ct))["entry_scene"] == true, 30,
-            "Client did not return to the main menu");
         await client.InvokeAsync("join", ct);
         var after = await WaitPair(p => I(p[1], "player_id") != I(before[1], "player_id")
             && p[1]["maps"]?.AsArray().Count == 2
