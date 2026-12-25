@@ -71,6 +71,13 @@ namespace Multiplayer.Client
         static bool Prefix() => !Multiplayer.arbiterInstance;
     }
 
+    // The arbiter never draws, so an event that waits until its loading window was drawn would never run
+    [HarmonyPatch(typeof(LongEventHandler.QueuedLongEvent), nameof(LongEventHandler.QueuedLongEvent.ShouldWaitUntilDisplayed), MethodType.Getter)]
+    static class NoLongEventDisplayWaitForArbiter
+    {
+        static void Postfix(ref bool __result) => __result &= !Multiplayer.arbiterInstance;
+    }
+
     // TODO test if this works.
     [HarmonyPatch(typeof(WorldGrid), (nameof(WorldGrid.InitializeGlobalLayers)))]
     static class NoWorldRenderLayersForArbiter
