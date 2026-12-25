@@ -27,13 +27,13 @@ public static partial class Actions
     public static void GeneratePawn()
     {
         Require(MP.ExecutingCmds, "Pawn generation must be synchronized");
-        Require(State.generatedPawnId == -1, "Pawn fixture already exists");
+        Require(Fixture.generatedPawnId == -1, "Pawn fixture already exists");
         var pawn = PawnGenerator.GeneratePawn(PawnKindDefOf.Colonist, Faction.OfPlayer);
         var cell = GenRadial.RadialCellsAround(Map.Center, 20, true).First(c => c.InBounds(Map) && c.Standable(Map));
         GenSpawn.Spawn(pawn, cell, Map);
-        State.generatedPawnId = pawn.thingIDNumber;
-        State.sequence++;
-        Emit("pawn_generated", GeneratedPawnSnapshot(Map, State));
+        Fixture.generatedPawnId = pawn.thingIDNumber;
+        Fixture.sequence++;
+        Emit("pawn_generated", GeneratedPawnSnapshot(Map, Fixture));
     }
 
     [DebugAction(Category, "Live: save archive", allowedGameStates = AllowedGameStates.Playing)]
@@ -41,6 +41,6 @@ public static partial class Actions
     {
         Require(Autosaving.SaveGameToFile_Overwrite("MP-LiveTests", false), "Multiplayer save failed");
         var path = Path.Combine(MP.ReplaysDir, "MP-LiveTests.zip");
-        Emit("archive_saved", new { sequence = State.sequence, path, bytes = new FileInfo(path).Length });
+        Emit("archive_saved", new { sequence = Fixture.sequence, path, bytes = new FileInfo(path).Length });
     }
 }

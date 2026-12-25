@@ -2,20 +2,20 @@
 
 Multiplayer's own cases for the [RimWorld live-test harness](https://github.com/RimWorld-mods-patches/rimworld-livetests),
 which runs them in two native RimWorld **1.7** games on Windows and macOS. They are not part of the distributed
-Multiplayer mod or the ordinary solution build. Released RIMAPI and RIMAPI Debug Actions builds drive the games over
-HTTP; the runner downloads pinned versions of both.
+Multiplayer mod or the ordinary solution build. A released RIMAPI build drives the games over HTTP; the runner
+downloads the version the harness pins.
 
 | Path | What it is |
 |---|---|
 | `Runner/CoreSuite.cs` | The `core` suite, MP01–MP17 |
-| `TestMod/` | Its actions in the test mod: the stockpile, pawn and map fixture, the marker, ritual and desync cases |
+| `TestMod/` | Its actions in the test mod: the stockpile and pawn fixture, the marker, ritual and desync cases |
 | `livetests.proj` | The harness pin (repository, version, commit) and this repo's settings |
 | `livetests-wrapper.targets` | The harness's wrapper, copied unchanged |
 | `livetests.json` | The dependency manifest: Multiplayer is this repo's own mod |
 | `known-issues.json` | Multiplayer log errors reported as known instead of failing a run |
 
-Hosting, joining, save/reload, rejoin and the pair checks come from the harness's multiplayer module. The
-compatibility suites live in Multiplayer Compatibility's own case pack.
+Hosting, joining, save/reload, rejoin and the pair checks come from the harness's multiplayer module, and the second
+map and view changes from its generic actions. The compatibility suites live in Multiplayer Compatibility's own case pack.
 
 See [live-test findings](FINDINGS.md) for observed failures and the limits of the
 implemented assertions.
@@ -64,7 +64,9 @@ independently on each peer is not an equivalent test: it bypasses the join-point
 protocol and leaves an older server snapshot in use. Rejoin subsequently exercises
 the production client-loading path and verifies game reconstruction and catch-up.
 
-The two-map fixture uses a small second settlement map. Only its first map resumes;
+The suite starts on the harness's fixed starting game: a sterile map built from the suite's name, with no threats.
+
+The two-map case makes a small second settlement map. Only its first map resumes;
 the test checks that the other remains paused and that switching the client view
 changes synchronized viewer counts from 2/0 to 1/1 and back.
 
