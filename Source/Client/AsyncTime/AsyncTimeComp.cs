@@ -224,6 +224,7 @@ namespace Multiplayer.Client
 
         public void FinalizeInit()
         {
+            // Only older saves have commands by map, new ones are all in the world's queue
             cmds = new Queue<ScheduledCommand>(
                 Multiplayer.session.dataSnapshot?.MapCmds.GetValueSafe(map.uniqueID) ?? new List<ScheduledCommand>()
             );

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using HarmonyLib;
 using LudeonTK;
 using Multiplayer.API;
 using Multiplayer.Client;
@@ -18,7 +19,10 @@ public sealed class FixtureState : GameComponent
 {
     public int mapId = -1, thingId = -1, zoneId = -1, sequence;
     public int generatedPawnId = -1;
+    // Where each same-tick command ran and at which of Multiplayer's timer ticks, in the order they ran.
+    public List<string> commandOrder = new();
     public FixtureState(Game game) { }
+    public override void FinalizeInit() => Actions.EmitFixtureLoaded();
     public override void ExposeData()
     {
         Scribe_Values.Look(ref mapId, "mpLiveMap", -1);
@@ -26,6 +30,8 @@ public sealed class FixtureState : GameComponent
         Scribe_Values.Look(ref zoneId, "mpLiveZone", -1);
         Scribe_Values.Look(ref sequence, "mpLiveSequence");
         Scribe_Values.Look(ref generatedPawnId, "mpLivePawn", -1);
+        Scribe_Collections.Look(ref commandOrder, "mpLiveCommandOrder", LookMode.Value);
+        commandOrder ??= new List<string>();
     }
 }
 
@@ -38,11 +44,19 @@ public static partial class Actions
     private static Thing Stack => Map.listerThings.AllThings.First(t => t.thingIDNumber == Fixture.thingId);
     private static Zone_Stockpile Stockpile => (Zone_Stockpile)Map.zoneManager.AllZones.First(z => z.ID == Fixture.zoneId);
 
+    internal static void EmitFixtureLoaded() => Emit("fixture_loaded", new { timer = TickPatch.Timer });
+
+    private static void EmitMainMenu() => Emit("main_menu", new { });
+
     static partial void RegisterCasePack()
     {
+        new Harmony("rwmt.live-tests.main-menu").Patch(AccessTools.Method(typeof(Root_Entry), nameof(Root_Entry.Start)),
+            postfix: new HarmonyMethod(typeof(Actions), nameof(EmitMainMenu)));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(CreateFixture)).SetContext(SyncContext.CurrentMap);
         Sync.RegisterSyncMethod(typeof(Actions), nameof(AddToStack)).SetContext(SyncContext.CurrentMap);
         Sync.RegisterSyncMethod(typeof(Actions), nameof(GeneratePawn)).SetContext(SyncContext.CurrentMap);
+        Sync.RegisterSyncMethod(typeof(Actions), nameof(AddFromMap));
+        Sync.RegisterSyncMethod(typeof(Actions), nameof(DoubleFromWorld));
         SnapshotFields.Add(FixtureSnapshot);
     }
 
@@ -59,6 +73,7 @@ public static partial class Actions
         snapshot["sequence"] = state?.sequence ?? -1;
         snapshot["stack_count"] = stack?.stackCount ?? -1;
         snapshot["allows_steel"] = zone?.settings.filter.Allows(ThingDefOf.Steel);
+        snapshot["command_order"] = state?.commandOrder.ToArray();
         snapshot["generated_pawn"] = GeneratedPawnSnapshot(map, state);
         snapshot["second_map_id"] = state != null && Named.maps.TryGetValue("second", out var second) ? second : -1;
         snapshot["pawns"] = map?.mapPawns.FreeColonists.OrderBy(p => p.thingIDNumber)
