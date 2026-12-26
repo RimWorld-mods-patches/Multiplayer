@@ -243,14 +243,11 @@ namespace Multiplayer.Client
 
             try
             {
-                var log = new FileStream(Path.Combine(GenFilePaths.SaveDataFolderPath, "arbiter_log.txt"),
-                    FileMode.Create, FileAccess.Write, FileShare.ReadWrite, bufferSize: 0);
-
                 // Without an output to write to, a headless game on Windows opens a console window
                 var arbiter = Process.Start(new ProcessStartInfo(arbiterInstancePath, args) { RedirectStandardOutput = true });
                 Multiplayer.session.arbiter = arbiter;
-                arbiter?.StandardOutput.BaseStream.CopyToAsync(log)
-                    .ContinueWith(_ => log.Dispose(), TaskScheduler.Default);
+                if (arbiter != null)
+                    Task.Run(() => SaveArbiterLog(arbiter.StandardOutput.BaseStream));
             }
             catch (Exception ex)
             {
@@ -261,6 +258,23 @@ namespace Multiplayer.Client
                 {
                     Log.Error("Win32 Error Code: " + ((Win32Exception)ex).NativeErrorCode);
                 }
+            }
+        }
+
+        private static async Task SaveArbiterLog(Stream output)
+        {
+            try
+            {
+                await using var log = new FileStream(Path.Combine(GenFilePaths.SaveDataFolderPath, "arbiter_log.txt"),
+                    FileMode.Create, FileAccess.Write, FileShare.ReadWrite, bufferSize: 0);
+                await output.CopyToAsync(log);
+            }
+            catch (Exception e)
+            {
+                OnMainThread.Enqueue(() => Log.Warning($"The arbiter's log is not saved: {e}"));
+
+                // Unread, the output would freeze the arbiter once 2500 log messages wait to be written
+                await output.CopyToAsync(Stream.Null);
             }
         }
     }
