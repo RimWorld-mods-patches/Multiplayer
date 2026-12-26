@@ -51,6 +51,7 @@ namespace Multiplayer.Client
 
             // UnityEngine.Debug.Log instead of Verse.Log.Message because the server runs on its own thread
             ServerLog.info = str => Debug.Log($"MpServerLog: {str}");
+            ServerLog.warning = str => Debug.Log($"MpServerLog Warning: {str}");
             ServerLog.error = str => Debug.Log($"MpServerLog Error: {str}");
             LiteNetLogger.Install();
 

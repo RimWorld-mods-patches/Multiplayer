@@ -1,6 +1,12 @@
 # Live-test findings
 
-## Cursor packets arrive while a rejoining client is loading
+## Cursor packets arrive while a rejoining client is loading (fixed)
+
+Fixed: a packet that a rejoining client drops is logged as `MpServerLog Warning:`, which doesn't fail a run, and so is
+an unreliable packet without a handler in any state. A reliable one outside a rejoin still throws. The same fix covers a
+second bug, found in the code and shown by a unit test, never seen in a live run: a rejoin that started while a
+fragmented packet was half received never got its world data. The half-received packet is now discarded when the state
+changes. The rest of this section describes the behaviour before the fix.
 
 Observed on RimWorld 1.7.4990 with the current runtime-fixes Multiplayer build.
 The API-only run `live-suite-20261028-020753-752986` passed all 15 implemented
@@ -16,9 +22,9 @@ Both come from the same window: `Rejoiner.DoRejoin` switches the client to `Clie
 `Client_RequestRejoin`, on the same connection and with `Lenient` set, while the server keeps sending to the player
 as playing until `ServerPlayingState.HandleRejoin` moves it to loading. Packets in that window, such as the latencies
 broadcast every second through `SendToPlaying`, are logged and dropped. Dropping player-list packets is harmless:
-`ServerLoadingState` sends the full list after the world data. Both messages are listed in `known-issues.json`. The
-code is the same on upstream `codex/rimworld-1.7-runtime-fixes` and `dev`. Reported upstream as
-[rwmt/Multiplayer#1015](https://github.com/rwmt/Multiplayer/issues/1015).
+`ServerLoadingState` sends the full list after the world data. `Server_SyncInfo` was dropped in the same way: the last
+sync opinions are part of the world data. The code is the same on upstream `codex/rimworld-1.7-runtime-fixes` and
+`dev`. Reported upstream as [rwmt/Multiplayer#1015](https://github.com/rwmt/Multiplayer/issues/1015).
 
 Reproduce with MP12: host a disposable game, connect a peer, create a production
 join point, then invoke `Rejoiner.DoRejoin` on the remote peer. Cursor updates
@@ -33,8 +39,7 @@ unreliable cursor packets in flight. The evidence establishes an unhandled-packe
 diagnostic during rejoin; it does not establish simulation data loss.
 
 The test reporter includes semantic network errors even when the outer engine
-severity is INFO. This finding remains unfixed in the production mod; no test-only
-patch suppresses the messages.
+severity is INFO.
 
 ## Long events stall while a game window is not shown (RimWorld 1.7.5028)
 

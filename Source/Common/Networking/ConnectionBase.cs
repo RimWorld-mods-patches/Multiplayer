@@ -14,7 +14,7 @@ namespace Multiplayer.Common
 
         public ConnectionStateEnum State { get; private set; }
         public MpConnectionState? StateObj { get; private set; }
-        // If lenient is set, reliable packets without handlers are ignored instead of throwing an exception.
+        // If lenient is set, reliable packets without handlers are dropped with a warning instead of throwing an exception.
         // This is set during rejoining and is usually caused by connection state mismatch.
         public bool Lenient { get; set; }
 
@@ -23,6 +23,7 @@ namespace Multiplayer.Common
             if (StateObj != null)
                 StateObj.alive = false;
 
+            fragments.Clear();
             State = MpConnectionState.GetStateEnumOf(state);
             StateObj = state;
             StateObj?.StartState();
@@ -33,6 +34,7 @@ namespace Multiplayer.Common
             if (StateObj != null)
                 StateObj.alive = false;
 
+            fragments.Clear();
             State = state;
             StateObj = MpConnectionState.CreateState(state, this);
             StateObj?.StartState();
@@ -161,6 +163,8 @@ namespace Multiplayer.Common
         }
 
         private const int MaxFragmentedPackets = 1;
+        // Cleared when the state changes: the new state may have no handler for the rest of a half-received packet, which
+        // would then never complete and block every later fragmented packet.
         private readonly List<(/* fragId */ byte, FragmentedPacket)> fragments = [];
 
         protected virtual void HandleReceiveMsg(int msgId, int fragState, ByteReader reader, bool reliable)
@@ -177,7 +181,9 @@ namespace Multiplayer.Common
             {
                 if (reliable && !Lenient)
                     throw new PacketReadException($"No handler for packet {packetType} in state {State}");
-                ServerLog.Error($"No handler for packet {packetType} in state {State}");
+                // A fragmented packet can have thousands of parts: log it once, with its last one.
+                if (fragState != FragMore)
+                    ServerLog.Warning($"No handler for packet {packetType} in state {State}");
                 reader.Seek(reader.Length);
                 return;
             }
