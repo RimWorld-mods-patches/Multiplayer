@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using HarmonyLib;
 using LudeonTK;
 using Multiplayer.API;
 using Multiplayer.Client;
@@ -22,7 +21,6 @@ public sealed class FixtureState : GameComponent
     // Where each same-tick command ran and at which of Multiplayer's timer ticks, in the order they ran.
     public List<string> commandOrder = new();
     public FixtureState(Game game) { }
-    public override void FinalizeInit() => Actions.EmitFixtureLoaded();
     public override void ExposeData()
     {
         Scribe_Values.Look(ref mapId, "mpLiveMap", -1);
@@ -44,14 +42,8 @@ public static partial class Actions
     private static Thing Stack => Map.listerThings.AllThings.First(t => t.thingIDNumber == Fixture.thingId);
     private static Zone_Stockpile Stockpile => (Zone_Stockpile)Map.zoneManager.AllZones.First(z => z.ID == Fixture.zoneId);
 
-    internal static void EmitFixtureLoaded() => Emit("fixture_loaded", new { timer = TickPatch.Timer });
-
-    private static void EmitMainMenu() => Emit("main_menu", new { });
-
     static partial void RegisterCasePack()
     {
-        new Harmony("rwmt.live-tests.main-menu").Patch(AccessTools.Method(typeof(Root_Entry), nameof(Root_Entry.Start)),
-            postfix: new HarmonyMethod(typeof(Actions), nameof(EmitMainMenu)));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(CreateFixture)).SetContext(SyncContext.CurrentMap);
         Sync.RegisterSyncMethod(typeof(Actions), nameof(AddToStack)).SetContext(SyncContext.CurrentMap);
         Sync.RegisterSyncMethod(typeof(Actions), nameof(GeneratePawn)).SetContext(SyncContext.CurrentMap);
@@ -62,7 +54,7 @@ public static partial class Actions
 
     private static void FixtureSnapshot(Dictionary<string, object> snapshot)
     {
-        var playing = MP.Client?.State == ConnectionStateEnum.ClientPlaying;
+        var playing = GameReady && MP.Client?.State == ConnectionStateEnum.ClientPlaying;
         var state = playing ? Current.Game?.GetComponent<FixtureState>() : null;
         var map = state == null ? null : Find.Maps.FirstOrDefault(m => m.uniqueID == state.mapId);
         var stack = map?.listerThings.AllThings.FirstOrDefault(t => t.thingIDNumber == state.thingId);
