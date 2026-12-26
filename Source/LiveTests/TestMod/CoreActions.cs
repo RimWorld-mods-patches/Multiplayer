@@ -50,6 +50,7 @@ public static partial class Actions
         Sync.RegisterSyncMethod(typeof(Actions), nameof(AddFromMap));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(DoubleFromWorld));
         SnapshotFields.Add(FixtureSnapshot);
+        RegisterCaravanForming();
     }
 
     private static void FixtureSnapshot(Dictionary<string, object> snapshot)
