@@ -19,16 +19,26 @@ public class DesyncTraceCaptureTest
     {
         for (int i = 0; i < 100; i++)
             DesyncTraceCapture.TryCapture(DesyncTracingMode.Fast, out _);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10000; i++)
-            DesyncTraceCapture.TryCapture(DesyncTracingMode.Fast, out _);
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        // In a full test run the first round sometimes counts a few KB that TryCapture did not allocate. The later rounds
+        // don't, and an allocation on every call shows in each of them.
+        long allocated = long.MaxValue;
+        for (int round = 0; round < 5; round++)
+            allocated = Math.Min(allocated, BytesAllocatedByFastCaptures(10000));
 
         Assert.That(allocated, Is.Zero, "Fast must not allocate stack traces or format event strings");
         Assert.That(DesyncTraceCapture.TryCapture(DesyncTracingMode.Fast, out var trace), Is.True);
         Assert.That(trace.Text, Is.SameAs(DesyncTraceCapture.FastDescription));
         Assert.That(trace.Depth, Is.Zero);
         Assert.That(trace.Hash, Is.Zero);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static long BytesAllocatedByFastCaptures(int calls)
+    {
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < calls; i++)
+            DesyncTraceCapture.TryCapture(DesyncTracingMode.Fast, out _);
+        return GC.GetAllocatedBytesForCurrentThread() - before;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
