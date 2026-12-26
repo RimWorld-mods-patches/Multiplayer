@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -224,7 +225,8 @@ namespace Multiplayer.Client
             if (arbiterNet == null) throw new Exception("Failed to setup Arbiter network.");
             Multiplayer.LocalServer.netManagers.Add(arbiterNet);
 
-            string args = $"-batchmode -nographics -arbiter -logfile arbiter_log.txt -connect=127.0.0.1:{arbiterNet.Port}";
+            // -NoFileLog: the arbiter would otherwise overwrite the Player.log of this game
+            string args = $"-headless -NoFileLog -arbiter -connect=127.0.0.1:{arbiterNet.Port}";
 
             if (GenCommandLine.TryGetCommandLineArg("savedatafolder", out string saveDataFolder))
                 args += $" \"-savedatafolder={saveDataFolder}\"";
@@ -241,10 +243,11 @@ namespace Multiplayer.Client
 
             try
             {
-                Multiplayer.session.arbiter = Process.Start(
-                    arbiterInstancePath,
-                    args
-                );
+                // Without an output to write to, a headless game on Windows opens a console window
+                var arbiter = Process.Start(new ProcessStartInfo(arbiterInstancePath, args) { RedirectStandardOutput = true });
+                Multiplayer.session.arbiter = arbiter;
+                if (arbiter != null)
+                    Task.Run(() => SaveArbiterLog(arbiter.StandardOutput.BaseStream));
             }
             catch (Exception ex)
             {
@@ -255,6 +258,23 @@ namespace Multiplayer.Client
                 {
                     Log.Error("Win32 Error Code: " + ((Win32Exception)ex).NativeErrorCode);
                 }
+            }
+        }
+
+        private static async Task SaveArbiterLog(Stream output)
+        {
+            try
+            {
+                await using var log = new FileStream(Path.Combine(GenFilePaths.SaveDataFolderPath, "arbiter_log.txt"),
+                    FileMode.Create, FileAccess.Write, FileShare.ReadWrite, bufferSize: 0);
+                await output.CopyToAsync(log);
+            }
+            catch (Exception e)
+            {
+                OnMainThread.Enqueue(() => Log.Warning($"The arbiter's log is not saved: {e}"));
+
+                // Unread, the output would freeze the arbiter once 2500 log messages wait to be written
+                await output.CopyToAsync(Stream.Null);
             }
         }
     }
