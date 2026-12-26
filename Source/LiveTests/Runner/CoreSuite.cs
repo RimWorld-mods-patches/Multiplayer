@@ -95,7 +95,8 @@ internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToke
         await host.InvokeAsync("resume", ct);
         var advanced = await WaitPair(p => p.Select((v, i) => I(v, "game_tick") >= I(before[i], "game_tick") + 180).All(x => x));
         await host.InvokeAsync("pause", ct);
-        var paused = await WaitPair(p => I(p[0], "game_tick") == I(p[1], "game_tick"));
+        // Equal ticks alone are no pause: two running games are at the same tick now and then.
+        var paused = await WaitPair(p => p.All(MultiplayerAcceptance.Paused) && I(p[0], "game_tick") == I(p[1], "game_tick"));
         await Task.Delay(1000, ct);
         var stable = await WaitPair();
         if (paused.Select(v => I(v, "game_tick")).SequenceEqual(stable.Select(v => I(v, "game_tick"))) == false)
