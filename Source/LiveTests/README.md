@@ -7,7 +7,7 @@ downloads the version the harness pins.
 
 | Path | What it is |
 |---|---|
-| `Runner/CoreSuite.cs` | The `core` suite, MP01–MP19 |
+| `Runner/CoreSuite.cs` | The `core` suite, MP01–MP20 |
 | `TestMod/` | Its actions in the test mod: the stockpile and pawn fixture, the marker, ritual and desync cases |
 | `livetests.proj` | The harness pin (repository, version, commit) and this repo's settings |
 | `livetests-wrapper.targets` | The harness's wrapper, copied unchanged |

@@ -39,6 +39,7 @@ internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToke
         new("MP17", "Fresh connection replays commands since the join point"),
         new("MP18", "Commands of one tick, for two maps and the world, replay in the host's order without a new join point"),
         new("MP19", "Fresh connection loads a new join point, as a player's join normally does"),
+        new("MP20", "The client answers for its state at every moment while it leaves, joins and rejoins"),
     ];
 
     public override async Task RunAsync()
@@ -71,6 +72,7 @@ internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToke
         await Step("MP17", Reconnect);
         await Step("MP18", SameTickCommands);
         await Step("MP19", JoinAtNewJoinPoint);
+        await Step("MP20", () => AskWhileLeavingAsync(new JsonObject { ["components"] = new JsonArray("LiveTests.FixtureState") }));
         // Intentional divergence must be the final case: later pair checks would be meaningless.
         await Step("MP15", Desync);
     }
@@ -151,8 +153,7 @@ internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToke
     private async Task<JsonNode> Rejoin()
     {
         var before = await WaitPair();
-        // While it rejoins, the client has no game for a moment and can't answer for its state.
-        await client.EventAsync("rejoin", "fixture_loaded", ct, 60);
+        await client.EventAsync("rejoin", "rejoin_requested", ct);
         var after = await WaitPair(p => (bool?)p[1]["rejoin_reconstructed"] == true
             && I(p[1], "last_valid_tick") >= I(before[1], "last_valid_tick"), 120);
         if (!FixturesEqual(before[0], after[0]))
@@ -195,7 +196,6 @@ internal sealed class CoreSuite(Peer hostPeer, Peer clientPeer, CancellationToke
     // The client goes to the main menu and joins as a new player; the fixture must survive it.
     private async Task<JsonObject[]> LeaveAndJoin(JsonObject[] before)
     {
-        // Until the client is at the main menu, it has no game but still counts as playing, and can't answer for its state.
         await client.EventAsync("disconnect", "main_menu", ct, 60);
         await Until(async () => (await host.SnapshotAsync(ct))["players"]!.AsArray().Count == 1, 30,
             "Server did not observe the client disconnect");
