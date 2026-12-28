@@ -8,7 +8,7 @@ downloads the version the harness pins.
 | Path | What it is |
 |---|---|
 | `Runner/CoreSuite.cs` | The `core` suite, MP01–MP20: the default |
-| `Runner/CaravanAttackSuite.cs` | The five `caravan-attack` suites, CAT01–CAT12 |
+| `Runner/CaravanAttackSuite.cs` | The five `caravan-attack` suites, CAT01–CAT13 |
 | `TestMod/` | Their actions in the test mod: the stockpile and pawn fixture, the marker, ritual and desync cases, and the battles of caravans |
 | `livetests.proj` | The harness pin (repository, version, commit) and this repo's settings |
 | `livetests-wrapper.targets` | The harness's wrapper, copied unchanged |
@@ -91,11 +91,11 @@ name them with `--suite`. All of them run headless.
 |---|---|---|
 | `caravan-attack` | One colony | CAT01, CAT02 |
 | `caravan-attack-async` | One colony, async time | CAT03 |
-| `caravan-attack-arbiter` | One colony, the arbiter | CAT04, CAT05 |
+| `caravan-attack-arbiter` | One colony, the arbiter | CAT04, CAT05, CAT13 |
 | `caravan-attack-colonies` | Two colonies | CAT06, CAT07, CAT09, CAT08, CAT10, in this order |
 | `caravan-attack-colonies-arbiter` | Two colonies, the arbiter | CAT11, CAT12 |
 
-CAT01 fails until RIMW-265 is fixed, CAT06 and CAT11 until RIMW-266, CAT07 until RIMW-267, CAT08 and CAT12 until both
+CAT06 and CAT11 fail until RIMW-266 is fixed, CAT07 until RIMW-267, CAT08 and CAT12 until both
 RIMW-266 and RIMW-267, and CAT10 until RIMW-249. CAT12 is BLOCKED as long as CAT11 fails.
 
 - A case goes on with the battle of the one before it. After a failed case the client joins anew, so that both games have
