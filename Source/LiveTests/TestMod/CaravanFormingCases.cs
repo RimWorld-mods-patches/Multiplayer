@@ -121,10 +121,28 @@ public static partial class Actions
         return tile;
     }
 
+    private static TransferableOneWay PawnRow(CaravanFormingSession session, string name)
+    {
+        var pawn = NamedThing(name);
+        var row = session.transferables.FirstOrDefault(t => t.things.Contains(pawn));
+        Require(row != null, $"The session doesn't list {name}");
+        return row;
+    }
+
+    // Under Multiplayer's watch, as the arrows in the window's rows do. It is sent a moment later, not at once.
+    private static void SetCount(CaravanFormingSession session, TransferableOneWay row, int count)
+    {
+        SyncFieldUtil.FieldWatchPrefix();
+        SyncFields.SyncTradeableCount.Watch(new MpTransferableReference(session, row));
+        row.AdjustTo(count);
+        SyncFieldUtil.FieldWatchPostfix();
+    }
+
     /// <summary>
     /// Sends one synced command of the forming session on the map "map" (by default the home map), from a player who has
     /// no forming window open: "command" is "supplies" (the other setting of the supplies checkbox), "route" (another
-    /// destination), "reset", "cancel", "send" or "reform". For example {"map": "camp", "command": "cancel"}.
+    /// destination), "count" (takes the named "pawn" out of the caravan, or into it), "reset", "cancel", "send" or
+    /// "reform". For example {"map": "camp", "command": "cancel"}.
     /// </summary>
     [DebugAction(Category, "Live: forming command", allowedGameStates = AllowedGameStates.Playing)]
     public static void FormingCommand()
@@ -140,20 +158,24 @@ public static partial class Actions
         {
             case "supplies": session.SetAutoSelectTravelSupplies(!session.autoSelectTravelSupplies); break;
             case "route": session.ChooseRoute(RouteTile(map)); break;
+            case "count":
+                var row = PawnRow(session, Str(request, "pawn"));
+                SetCount(session, row, row.CountToTransfer == 0 ? 1 : 0);
+                break;
             case "reset": session.Reset(); break;
             case "cancel": session.Cancel(); break;
             case "send": session.TryFormAndSendCaravan(); break;
             case "reform": session.TryReformCaravan(); break;
-            default: Require(false, $"\"command\" is supplies, route, reset, cancel, send or reform, not {command}"); break;
+            default: Require(false, $"\"command\" is supplies, route, count, reset, cancel, send or reform, not {command}"); break;
         }
         Emit("forming_command", new { command, map = map.uniqueID, sender = MP.RealPlayerFaction.loadID, owner = session.faction?.loadID });
     }
 
     /// <summary>
     /// Uses this player's forming window. "do" is "open" (forms a caravan on the map "map", by default the home map, as the
-    /// buttons for it do), "count" (sets the count of the named "pawn" to "count" under Multiplayer's watch, as the arrows
-    /// in its row do), "supplies" (the checkbox), "route" (another destination, as the route planner hands it to the
-    /// window), "send" (the button, and yes to its warnings) or "close" (closes the window and leaves the session).
+    /// buttons for it do), "count" (sets the count of the named "pawn" to "count", as the arrows in its row do), "supplies"
+    /// (the checkbox), "route" (another destination, as the route planner hands it to the window), "send" (the button, and
+    /// yes to its warnings) or "close" (closes the window and leaves the session).
     /// For example {"do": "count", "pawn": "walker", "count": 1}.
     /// </summary>
     [DebugAction(Category, "Live: forming window", allowedGameStates = AllowedGameStates.Playing)]
@@ -174,13 +196,7 @@ public static partial class Actions
             switch (action)
             {
                 case "count":
-                    var pawn = NamedThing(Str(request, "pawn"));
-                    var row = window.Session.transferables.FirstOrDefault(t => t.things.Contains(pawn));
-                    Require(row != null, $"The window doesn't list {Str(request, "pawn")}");
-                    SyncFieldUtil.FieldWatchPrefix();
-                    SyncFields.SyncTradeableCount.Watch(new MpTransferableReference(window.Session, row));
-                    row.AdjustTo(Int(request, "count", 1));
-                    SyncFieldUtil.FieldWatchPostfix();
+                    SetCount(window.Session, PawnRow(window.Session, Str(request, "pawn")), Int(request, "count", 1));
                     break;
                 case "supplies":
                     window.Session.SetAutoSelectTravelSupplies(!window.Session.autoSelectTravelSupplies);

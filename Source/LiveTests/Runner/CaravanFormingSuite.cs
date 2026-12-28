@@ -16,10 +16,11 @@ internal sealed class CaravanFormingSuite(Peer hostPeer, Peer clientPeer, Cancel
     private const string DialogsOption = "MpCaravanFormingSession";
 
     /// <summary>
-    /// The synced commands of a session. Those that can end it come last, and the owner's own "send" and "reform" are
-    /// tried too when the other player's did nothing: the game may refuse them for another reason than the sender.
+    /// The synced commands of a session, and "count", which changes the count of a pawn. Those that can end it come last,
+    /// and the owner's own "send" and "reform" are tried too when the other player's did nothing: the game may refuse them
+    /// for another reason than the sender.
     /// </summary>
-    private static readonly string[] Commands = ["supplies", "route", "reset", "cancel", "send", "reform"];
+    private static readonly string[] Commands = ["supplies", "route", "count", "reset", "cancel", "send", "reform"];
 
     public static readonly SuiteDefinition Definition = Define("caravan-forming",
         "Two colonies: only the one that forms a caravan gets its window", [],
@@ -207,6 +208,9 @@ internal sealed class CaravanFormingSuite(Peer hostPeer, Peer clientPeer, Cancel
         foreach (var command in Commands)
         {
             var (after, reached, apart) = await SendAsync(other.Player, camp, command);
+            if (!reached)
+                problems.Add($"\"{command}\" from the {other.Player.Role} of {other.Name} did not reach both games, so the case "
+                    + "shows nothing about it");
             if (apart != null)
             {
                 results[command] = apart;
@@ -235,7 +239,7 @@ internal sealed class CaravanFormingSuite(Peer hostPeer, Peer clientPeer, Cancel
                 camp = await CampAsync(owner);
                 before = await ReformAsync(owner, camp);
             }
-            else if (changes.Count > 0 && command is "reset" or "cancel")
+            else if (changes.Count > 0 && command is "count" or "reset" or "cancel")
             {
                 await UseWindowAsync(owner.Player, "close");
                 if (Session(after!, camp.Name) != null) (after, _, _) = await SendAsync(owner.Player, camp, "cancel");
@@ -251,12 +255,27 @@ internal sealed class CaravanFormingSuite(Peer hostPeer, Peer clientPeer, Cancel
     private async Task<(JsonObject? After, bool Reached, string? Apart)> SendAsync(Peer sender, Camp camp, string command)
     {
         var start = await WaitPair();
-        await sender.RequestAsync("forming command", "forming_command", new JsonObject { ["map"] = camp.Name, ["command"] = command }, ct);
+        await sender.RequestAsync("forming command", "forming_command",
+            new JsonObject { ["map"] = camp.Name, ["command"] = command, ["pawn"] = camp.Traveller }, ct);
         try
         {
-            // The timer runs on while the game is paused, and a command runs a few of its ticks after it was sent.
-            var ran = await WaitPair(p => p.Select((v, i) => I(v, "timer") >= I(start[i], "timer") + 90).All(x => x));
-            var reached = ran.Select((v, i) => I(v, "received_commands") > I(start[i], "received_commands")).All(x => x);
+            var arrived = start;
+            var reached = true;
+            try
+            {
+                await Until(async () =>
+                {
+                    arrived = await WaitPair();  // fails at once on a desync
+                    return arrived.Select((v, i) => I(v, "received_commands") > I(start[i], "received_commands")).All(x => x);
+                }, 20, "the command did not arrive");
+            }
+            catch (TimeoutException)
+            {
+                reached = false;
+            }
+            // A command is counted when it arrives, and runs a few ticks of the timer later, which runs on while the game is
+            // paused.
+            await WaitPair(p => p.Select((v, i) => I(v, "timer") >= I(arrived[i], "timer") + 90).All(x => x));
             return (await FormingAsync(), reached, null);
         }
         catch (Exception e) when (e is CaseFailure or TimeoutException)
