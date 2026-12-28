@@ -428,7 +428,7 @@ internal sealed class CaravanAttackSuite : MultiplayerSuite
 
     /// <summary>
     /// The battle goes on, then its last enemy is gone. The victory letter must come to the players of the colony that
-    /// fought once, and not before, and the battle is recorded for one of its colonists.
+    /// fought once, and not before, and to nobody else, and the battle is recorded for one of its colonists.
     /// </summary>
     private async Task FightAsync(int ticks, List<string> problems, JsonObject evidence)
     {
@@ -461,10 +461,15 @@ internal sealed class CaravanAttackSuite : MultiplayerSuite
             evidence["over"] = Arr(over);
             for (var i = 0; i < 2; i++)
             {
-                // With one colony it is the client's battle too.
-                if (b != null && Peers[i] != owner.Player) continue;
                 var shown = (int?)BattleIn(over[i])?["letters_shown"];
-                if (shown != 1)
+                // With one colony it is the client's battle too.
+                if (b != null && Peers[i] != owner.Player)
+                {
+                    if (shown > 0)
+                        problems.Add($"The {Peers[i].Role}, who plays the other colony, should not get the victory letter of {owner.Name}: "
+                            + Show(over));
+                }
+                else if (shown != 1)
                     problems.Add($"The {Peers[i].Role} of {owner.Name} should get one victory letter within {Moment} ticks after the last "
                         + $"enemy is gone: {Show(over)}");
             }
