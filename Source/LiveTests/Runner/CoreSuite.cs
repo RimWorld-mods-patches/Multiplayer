@@ -4,7 +4,9 @@ namespace LiveTests.Runner;
 
 internal static partial class Suites
 {
-    static partial void RegisterCasePack(List<SuiteDefinition> suites) => suites.Add(CoreSuite.Definition);
+    // The first is the default.
+    static partial void RegisterCasePack(List<SuiteDefinition> suites) =>
+        suites.AddRange([CoreSuite.Definition, .. CaravanAttackSuite.Definitions]);
 }
 
 /// <summary>Multiplayer's own cases.</summary>

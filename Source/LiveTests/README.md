@@ -7,8 +7,9 @@ downloads the version the harness pins.
 
 | Path | What it is |
 |---|---|
-| `Runner/CoreSuite.cs` | The `core` suite, MP01–MP20 |
-| `TestMod/` | Its actions in the test mod: the stockpile and pawn fixture, the marker, ritual and desync cases |
+| `Runner/CoreSuite.cs` | The `core` suite, MP01–MP20: the default |
+| `Runner/CaravanAttackSuite.cs` | The five `caravan-attack` suites, CAT01–CAT12 |
+| `TestMod/` | Their actions in the test mod: the stockpile and pawn fixture, the marker, ritual and desync cases, and the battles of caravans |
 | `livetests.proj` | The harness pin (repository, version, commit) and this repo's settings |
 | `livetests-wrapper.targets` | The harness's wrapper, copied unchanged |
 | `livetests.json` | The dependency manifest: Multiplayer is this repo's own mod |
@@ -79,6 +80,32 @@ The final case deliberately corrupts the remote peer's world RNG state and waits
 for the real desync detector to flag it. A successful full run therefore leaves
 the remote peer intentionally desynced; the host is paused. This is terminal test
 state, not an unexpected failure. Other cases reject any desync immediately.
+
+### Attacks, ambushes and first arrivals
+
+The game makes the map of a caravan's battle, and of the escape ship, in a long event of its own. These suites check that
+every game then has the same map, that the game pauses, and that a battle is won once. They aren't part of a normal run:
+name them with `--suite`. All of them run headless.
+
+| Suite | Hosted with | Cases |
+|---|---|---|
+| `caravan-attack` | One colony | CAT01, CAT02 |
+| `caravan-attack-async` | One colony, async time | CAT03 |
+| `caravan-attack-arbiter` | One colony, the arbiter | CAT04, CAT05 |
+| `caravan-attack-colonies` | Two colonies | CAT06, CAT07, CAT09, CAT08, CAT10, in this order |
+| `caravan-attack-colonies-arbiter` | Two colonies, the arbiter | CAT11, CAT12 |
+
+CAT01 fails until RIMW-265 is fixed, CAT06 and CAT11 until RIMW-266, CAT07 until RIMW-267, CAT08 and CAT12 until both
+RIMW-266 and RIMW-267, and CAT10 until RIMW-249. CAT12 is BLOCKED as long as CAT11 fails.
+
+- A case goes on with the battle of the one before it. After a failed case the client joins anew, so that both games have
+  the host's battle and the next case finds its own faults. The arbiter can't join again, so with one the next case is
+  BLOCKED instead.
+- The caravan's owner fires the incident and chooses to attack. Who else may answer a meeting isn't tested here.
+- On a battle map nobody is hurt (`Live: battle rules`), so that a battle can go on for an hour and ends only when the case
+  removes the enemies (`Live: remove enemies`).
+- The games are compared through what each holds of every colony (the state group `battles`), never through the active
+  one, which is another in each game.
 
 ## Running it
 
