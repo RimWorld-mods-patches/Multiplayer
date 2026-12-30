@@ -43,7 +43,13 @@ public static partial class Actions
     }
 
     // The colonists can still be in their drop pods.
-    private static object Founding() => PlayerColonies().Select(f => new
+    private static object Founding() => new
+    {
+        ideoligions = Find.IdeoManager.IdeosListForReading.Select(i => i.id).ToArray(),
+        colonies = PlayerColonies().Select(FoundedColony).ToArray(),
+    };
+
+    private static object FoundedColony(Faction f) => new
     {
         id = f.loadID,
         ideoligion = f.ideos.PrimaryIdeo?.id,
@@ -54,8 +60,9 @@ public static partial class Actions
             .Select(p => new
             {
                 id = p.thingIDNumber, ideoligion = p.Ideo?.id, certainty = p.ideo == null ? 0 : Math.Round(p.ideo.Certainty, 4),
+                earlier_ideoligions = p.ideo?.PreviousIdeos.Select(i => i.id).ToArray(),
                 needs = p.needs.AllNeeds.OrderBy(n => n.def.defName)
                     .Select(n => $"{n.def.defName} {Math.Round(n.CurLevel, 4)}").ToArray(),
             }).ToArray(),
-    }).ToArray();
+    };
 }

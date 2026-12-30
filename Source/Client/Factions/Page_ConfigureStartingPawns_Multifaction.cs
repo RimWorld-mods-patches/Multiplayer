@@ -1,3 +1,4 @@
+using System.Linq;
 using RimWorld;
 using Verse;
 
@@ -38,9 +39,21 @@ namespace Multiplayer.Client.Factions
 
             Find.FactionManager.Remove(_temporaryFactionForPawnCreation);
             Find.FactionManager.toRemove.Remove(_temporaryFactionForPawnCreation);
+            CleanUpTemporaryIdeos();
 
             Current.Game.InitData.playerFaction = null;
             _temporaryFactionForPawnCreation = null;
+        }
+
+        // The game would keep them until the next tick. Until then a pawn that loads without an ideoligion could get
+        // one of them in this game, and another one in the other games.
+        private void CleanUpTemporaryIdeos()
+        {
+            var ideoManager = Find.IdeoManager;
+            foreach (var ideo in _temporaryFactionForPawnCreation.ideos.AllIdeos.ToList())
+                // An ideoligion with a local id was made for the temporary faction. Any other is part of every game.
+                if (ideoManager.toRemove.Remove(ideo) && ideo.id < 0)
+                    ideoManager.Remove(ideo);
         }
 
         private void GenerateTemporaryFaction()
