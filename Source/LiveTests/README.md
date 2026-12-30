@@ -112,14 +112,15 @@ CAT07, CAT08 and CAT12 fail until RIMW-267 is fixed, and CAT10 until RIMW-249.
 
 `caravan-forming` hosts two colonies with async time and checks that only the players of the colony that forms or
 reforms a caravan see its window and change it. It isn't part of a normal run: name it with `--suite caravan-forming`.
-CF01 to CF03 fail until RIMW-271 is fixed. After a failed case the client joins anew, and the next case starts with a
-camp of its own. Only CF02 runs headless: the others need the game windows. A local build of Multiplayer needs its
-translations (`git submodule update --init Languages`), as the cases find the window on the Dialogs button by its text.
+After a failed case the client joins anew, and the next case starts with a camp of its own. Only CF02 runs headless: the
+others need the game windows. A local build of Multiplayer needs its translations (`git submodule update --init
+Languages`), as the cases find the window on the Dialogs button by its text.
 
 - The camp is made inside a synced command (`Live: camp`), not in a long event as the caravan's button does.
 - `Live: forming command` sends one synced command of the session, or changes a pawn's count, from a player without a
   window, as a player of another colony could. A command that doesn't reach both games is a problem of its own. When "send" or "reform" does nothing for them, the owner sends it too, and it must work then: the game
   may have refused it for another reason than the sender.
+- CF01 and CF03 also have the other player start a caravan at the same camp. They must get a message, not the window.
 - `Live: forming window` uses the window as its controls do, but doesn't draw it, so the cases don't show whether a
   control is greyed out.
 
