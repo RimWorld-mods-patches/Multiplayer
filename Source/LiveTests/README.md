@@ -121,6 +121,7 @@ Languages`), as the cases find the window on the Dialogs button by its text.
 - `Live: forming command` sends one synced command of the session, or changes a pawn's count, from a player without a
   window, as a player of another colony could. A command that doesn't reach both games is a problem of its own. When "send" or "reform" does nothing for them, the owner sends it too, and it must work then: the game
   may have refused it for another reason than the sender.
+- CF01 and CF03 also have the other player start a caravan at the same camp. They must get a message, not the window.
 - `Live: forming window` uses the window as its controls do, but doesn't draw it, so the cases don't show whether a
   control is greyed out.
 

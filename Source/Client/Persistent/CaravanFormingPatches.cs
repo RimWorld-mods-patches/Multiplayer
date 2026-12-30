@@ -191,7 +191,17 @@ namespace Multiplayer.Client.Persistent
             var session = comp.CreateCaravanFormingSession(faction, reform, null, false, designatedMeetingPoint);
 
             // The map may already have a session of another faction, whose window isn't for this player
-            if (TickPatch.currentExecutingCmdIssuedBySelf && session.SentByOwner)
+            if (TickPatch.currentExecutingCmdIssuedBySelf && !session.SentByOwner)
+            {
+                // In English until Multiplayer-Locale has the key
+                if (!"MpAnotherColonyFormingCaravan".TryTranslate(out var message))
+                    message = "Another colony is already forming a caravan here.";
+
+                Messages.Message(message, MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            if (TickPatch.currentExecutingCmdIssuedBySelf)
             {
                 CaravanFormingProxy dialog = session.OpenWindow();
                 if (!routePlannerWaypoint.HasValue)

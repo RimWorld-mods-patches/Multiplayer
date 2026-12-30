@@ -197,9 +197,15 @@ internal sealed class CaravanFormingSuite(Peer hostPeer, Peer clientPeer, Cancel
         // The other player starts a caravan of their own at the same camp, which has a session already.
         await UseWindowAsync(other.Player, "close");
         var before = await FormingAsync();
+        var (ownerSaw, otherSaw) = (await MessagesAsync(owner.Player), await MessagesAsync(other.Player));
         var (after, reached, apart) = await SendAsync(() => UseWindowAsync(other.Player, "open", new JsonObject { ["map"] = camp.Name }));
         if (apart != null) throw new CaseFailure($"After the {other.Player.Role} of {other.Name} started a caravan there too: {apart}", evidence);
         if (!reached) problems.Add($"The start of a caravan by the {other.Player.Role} of {other.Name} did not reach both games");
+        var told = (await MessagesAsync(other.Player)).Except(otherSaw).ToList();
+        evidence["told_why_not"] = new JsonArray(told.Select(m => (JsonNode)m).ToArray());
+        if (told.Count == 0) problems.Add($"The {other.Player.Role} of {other.Name} started a caravan there too, and got no message");
+        if ((await MessagesAsync(owner.Player)).Except(ownerSaw).ToList() is { Count: > 0 } extra)
+            problems.Add($"The {owner.Player.Role} got a message about it: {string.Join(", ", extra)}");
         var changes = Acceptance.Differences(before, after, "before", "after");
         if (changes.Count > 0)
             problems.Add($"The {other.Player.Role} of {other.Name} started a caravan there too, which changed {string.Join(", ", changes.Take(3))}");
@@ -209,6 +215,10 @@ internal sealed class CaravanFormingSuite(Peer hostPeer, Peer clientPeer, Cancel
             await UseWindowAsync(other.Player, "close");
         }
     }
+
+    private async Task<List<string>> MessagesAsync(Peer peer) =>
+        (await peer.RequestAsync("state", "state", new JsonObject { ["messages"] = true }, ct))["messages"]!.AsArray()
+            .Select(m => (string)m!).ToList();
 
     private async Task<bool> HasWindowAsync(Peer peer) =>
         (await peer.SnapshotAsync(ct))["windows"]!.AsArray().Any(w => (string?)w == Window);
