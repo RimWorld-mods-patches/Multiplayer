@@ -28,7 +28,8 @@ jobs:
     continue-on-error: ${{ matrix.sdk == '11' }}
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macos.yml runs separately so runner shortages cannot block CI.
+        os: [ubuntu-latest, windows-latest]
         configuration: [Debug, Release]
         # Add another major version (e.g. '12', '8') to test more SDKs.
         sdk: [global.json, '10', '11']
