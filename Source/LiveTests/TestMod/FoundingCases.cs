@@ -46,14 +46,21 @@ public static partial class Actions
     private static object Founding() => new
     {
         ideoligions = Find.IdeoManager.IdeosListForReading.Select(i => i.id).ToArray(),
+        spectators = new
+        {
+            ideoligion = MP.WorldComp.spectatorFaction.ideos.PrimaryIdeo?.id,
+            crop_yield = CropYield(MP.WorldComp.spectatorFaction),
+        },
         colonies = PlayerColonies().Select(FoundedColony).ToArray(),
     };
+
+    private static float CropYield(Faction f) => MP.WorldComp.factionData[f.loadID].storyteller.difficulty.cropYieldFactor;
 
     private static object FoundedColony(Faction f) => new
     {
         id = f.loadID,
         ideoligion = f.ideos.PrimaryIdeo?.id,
-        crop_yield = MP.WorldComp.factionData[f.loadID].storyteller.difficulty.cropYieldFactor,
+        crop_yield = CropYield(f),
         colonists = Find.Maps.SelectMany(m => m.mapPawns.AllPawns)
             .Where(p => p.Faction == f && p.RaceProps.Humanlike)
             .OrderBy(p => p.thingIDNumber)

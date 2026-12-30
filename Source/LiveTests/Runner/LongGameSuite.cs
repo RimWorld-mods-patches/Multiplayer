@@ -32,7 +32,7 @@ internal sealed class LongGameSuite : MultiplayerSuite
         var with = arbiter ? ", with the arbiter" : "";
         Cases =
         [
-            new(founding, $"A player founds a colony: every game gives it the same ideoligion, difficulty and colonists{with}"),
+            new(founding, $"A player founds a colony: every game gives it the spectators' ideoligion and difficulty, and the same colonists{with}"),
             new(running, $"Two colonies run for {Ticks} ticks without a desync{with}"),
         ];
     }
@@ -56,7 +56,33 @@ internal sealed class LongGameSuite : MultiplayerSuite
         await NoThreatsAsync();
         await host.EventAsync("own difficulty", "own_difficulty", ct);
         await FoundColonyAsync(ColonyB, MapB);
-        return await WaitColoniesAsync();
+        var report = await WaitColoniesAsync();
+        RequireSpectatorsStart(report);
+        return report;
+    }
+
+    /// <summary>
+    /// A new colony starts with the spectators' ideoligion and difficulty. Equal games don't show that: headless, every game
+    /// can copy colony A's.
+    /// </summary>
+    private static void RequireSpectatorsStart(JsonObject report)
+    {
+        var founded = ColonyId(report, ColonyB) ?? throw new CaseFailure("setup: there is no colony B", report);
+        var founding = report["shared"]!["founding"]!;
+        var spectators = founding["spectators"]!;
+        var colonies = founding["colonies"]!.AsArray();
+        var b = colonies.Single(c => (int)c!["id"]! == founded)!;
+        var others = colonies.Where(c => c != b).ToArray();
+
+        List<string> problems = [];
+        foreach (var value in new[] { "ideoligion", "crop_yield" })
+        {
+            string Of(JsonNode node) => node[value]?.ToJsonString() ?? "none";
+            if (others.Any(c => Of(c!) == Of(spectators)))
+                throw new CaseFailure($"setup: colony A has the spectators' {value}, so the case can't tell them apart", report);
+            if (Of(b) != Of(spectators)) problems.Add($"{value} {Of(b)}, the spectators have {Of(spectators)}");
+        }
+        if (problems.Count > 0) throw new CaseFailure("The new colony did not start as the spectators: " + string.Join("; ", problems), report);
     }
 
     private async Task<JsonNode> RunOnAsync()
