@@ -103,7 +103,8 @@ RIMW-266 and RIMW-267, and CAT10 until RIMW-249. CAT12 is BLOCKED as long as CAT
   BLOCKED instead.
 - The caravan's owner fires the incident and chooses to attack. Who else may answer a meeting isn't tested here.
 - On a battle map nobody is hurt (`Live: battle rules`), so that a battle can go on for an hour and ends only when the case
-  removes the enemies (`Live: remove enemies`).
+  removes the enemies (`Live: remove enemies`). Nobody falls ill by chance either: a colonist can die of a heart attack on
+  the way, and the caravan then never arrives.
 - The games are compared through what each holds of every colony (the state group `battles`), never through the active
   one, which is another in each game.
 

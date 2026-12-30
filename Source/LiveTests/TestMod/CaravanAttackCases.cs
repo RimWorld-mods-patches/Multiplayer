@@ -14,7 +14,8 @@ namespace LiveTests;
 
 /// <summary>
 /// The rule of a game that tests battles, saved with it so that a joining game follows it too: on a battle map nobody is
-/// hurt, so a battle ends when the case ends it, and not before.
+/// hurt, so a battle ends when the case ends it, and not before. Nobody falls ill by chance anywhere, as a colonist who has a
+/// heart attack can die on the way, and the caravan then never arrives.
 /// </summary>
 public sealed class BattleRules : GameComponent
 {
@@ -41,13 +42,16 @@ public static partial class Actions
         var harmony = new Harmony("rwmt.live-tests.caravan-attack");
         harmony.Patch(AccessTools.Method(typeof(Pawn), nameof(Pawn.PreApplyDamage)),
             prefix: new HarmonyMethod(typeof(Actions), nameof(NobodyHurt)));
+        foreach (var giver in new[] { typeof(HediffGiver_Random), typeof(HediffGiver_RandomAgeCurved) })
+            harmony.Patch(AccessTools.Method(giver, nameof(HediffGiver.OnIntervalPassed)),
+                prefix: new HarmonyMethod(typeof(Actions), nameof(NobodyIll)));
         harmony.Patch(AccessTools.Method(typeof(LetterStack), nameof(LetterStack.ReceiveLetter),
                 [typeof(Letter), typeof(string), typeof(int), typeof(bool)]),
             // After Multiplayer took the letters of another colony off this player's stack.
             postfix: new HarmonyMethod(typeof(Actions), nameof(CountVictoryLetter)) { priority = Priority.Last });
     }
 
-    /// <summary>From now on nobody is hurt on a battle map, in every game: see <see cref="BattleRules"/>.</summary>
+    /// <summary>From now on nobody is hurt on a battle map or falls ill by chance, in every game: see <see cref="BattleRules"/>.</summary>
     [DebugAction(Category, "Live: battle rules", allowedGameStates = AllowedGameStates.Playing)]
     public static void BattleRulesRequest() => StartBattleRules();
 
@@ -66,6 +70,8 @@ public static partial class Actions
         absorbed = true;
         return false;
     }
+
+    private static bool NobodyIll() => Current.Game.GetComponent<BattleRules>() is not { nobodyHurt: true };
 
     // The victory letters of each battle, by its world object's ID: how many this game made, and how many of them its own
     // player was shown. They are this process's own, so a game that joins again starts from none.
