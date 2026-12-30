@@ -96,8 +96,7 @@ name them with `--suite`. All of them run headless.
 | `caravan-attack-colonies` | Two colonies | CAT06, CAT07, CAT09, CAT08, CAT10, in this order |
 | `caravan-attack-colonies-arbiter` | Two colonies, the arbiter | CAT11, CAT12 |
 
-CAT06 and CAT11 fail until RIMW-266 is fixed, CAT07 until RIMW-267, CAT08 and CAT12 until both
-RIMW-266 and RIMW-267, and CAT10 until RIMW-249. CAT12 is BLOCKED as long as CAT11 fails.
+CAT07, CAT08 and CAT12 fail until RIMW-267 is fixed, and CAT10 until RIMW-249.
 
 - A case goes on with the battle of the one before it. After a failed case the client joins anew, so that both games have
   the host's battle and the next case finds its own faults. The arbiter can't join again, so with one the next case is

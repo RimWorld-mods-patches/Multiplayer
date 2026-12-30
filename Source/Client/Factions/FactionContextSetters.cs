@@ -54,6 +54,12 @@ static class MapGenFactionPatch
         if (gravship != null)
             return gravship.Faction;
 
+        // PlayerControlledCaravanAt only finds caravans of Faction.OfPlayer, which can be another faction for each player
+        // here. Checked last, as a caravan can also stand where something of another colony arrives.
+        var anyCaravan = worldObjectsHolder.Caravans.Find(c => c.Tile == tile && c.Faction.CanOwnThings());
+        if (anyCaravan != null)
+            return anyCaravan.Faction;
+
         return TileFactionContext.GetFactionForTile(tile);
     }
 

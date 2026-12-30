@@ -38,6 +38,12 @@ public static class FactionExtensions
         return faction;
     }
 
+    /// <summary>
+    /// Whether the faction can own things, such as caravans and maps: a player faction, but not the spectators.
+    /// </summary>
+    public static bool CanOwnThings(this Faction faction) =>
+        faction is { IsPlayer: true } && faction != Multiplayer.game?.worldComp?.spectatorFaction;
+
     public static bool TryGetPlayerFaction(this Quest quest, out Faction faction)
     {
         faction = quest.QuestLookTargets
