@@ -43,6 +43,7 @@ public static class FactionCreator
     public static void CreateFaction(int playerId, FactionCreationData creationData)
     {
         var executingOnlyOnIssuer = TickPatch.currentExecutingCmdIssuedBySelf;
+        var founderFaction = Faction.OfPlayer;
 
         LongEventHandler.QueueLongEvent(() =>
         {
@@ -51,12 +52,16 @@ public static class FactionCreator
 
             PrepareGameInitData(playerId, scenario, executingOnlyOnIssuer, creationData.startingPossessions);
 
-            var newFaction = NewFactionWithIdeo(
-                creationData.factionName,
-                creationData.factionColor,
-                scenario.playerFaction.factionDef,
-                creationData.chooseIdeoInfo
-            );
+            // The new faction copies the ideoligion and the storyteller of the current one. This runs after the command,
+            // when that is each player's own faction again.
+            Faction newFaction;
+            using (MpScope.PushFaction(founderFaction))
+                newFaction = NewFactionWithIdeo(
+                    creationData.factionName,
+                    creationData.factionColor,
+                    scenario.playerFaction.factionDef,
+                    creationData.chooseIdeoInfo
+                );
 
             if (creationData.generateMap)
                 using (MpScope.PushFaction(newFaction))

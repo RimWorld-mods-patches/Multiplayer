@@ -10,7 +10,8 @@ downloads the version the harness pins.
 | `Runner/CoreSuite.cs` | The `core` suite, MP01–MP20: the default |
 | `Runner/CaravanAttackSuite.cs` | The five `caravan-attack` suites, CAT01–CAT13 |
 | `Runner/CaravanFormingSuite.cs` | The `caravan-forming` suite, CF01–CF05 |
-| `TestMod/` | Their actions in the test mod: the stockpile and pawn fixture, the marker, ritual and desync cases, the battles of caravans, and forming a caravan |
+| `Runner/LongGameSuite.cs` | The `long-game` and `long-game-arbiter` suites, LG01–LG04 |
+| `TestMod/` | Their actions in the test mod: the stockpile and pawn fixture, the marker, ritual and desync cases, the battles of caravans, forming a caravan, and founding a colony |
 | `livetests.proj` | The harness pin (repository, version, commit) and this repo's settings |
 | `livetests-wrapper.targets` | The harness's wrapper, copied unchanged |
 | `livetests.json` | The dependency manifest: Multiplayer is this repo's own mod |
@@ -123,6 +124,18 @@ translations (`git submodule update --init Languages`), as the cases find the wi
   may have refused it for another reason than the sender.
 - `Live: forming window` uses the window as its controls do, but doesn't draw it, so the cases don't show whether a
   control is greyed out.
+
+### Founding a colony and a long game
+
+`long-game` and `long-game-arbiter` found a second colony, let the client join again, and run the game for 20,000 ticks.
+They aren't part of a normal run: name them with `--suite`. Both run headless.
+
+- LG01 and LG03 compare what every game gave the new colony, before anything loads the game again. Colony A's crop yield is
+  halved first, so that a storyteller copied from the wrong faction shows.
+- LG02 and LG04 find what differs only later: a colonist looks for recreation below a joy of 0.35, which takes about 16,000
+  ticks from a new colonist's.
+- With an arbiter a joining player loads the arbiter's game, not the host's. Only the host then still differs, and it is the
+  host that desyncs.
 
 ## Running it
 
