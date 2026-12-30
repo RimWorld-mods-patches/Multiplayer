@@ -139,7 +139,7 @@ part of the colonist bar, and a local build of Multiplayer needs its translation
 - A fix gives its option on the Dialogs button a text of its own. Any option that isn't a trade's, a split's or a forming
   caravan's counts as a meeting's.
 - The Dialogs button of every caravan offers an open trade of any colony, and a split opens its window for the other colony
-  too. No case fails for either; the evidence in the report shows both.
+  too (both RIMW-499). No case fails for either; the evidence in the report shows both.
 
 ## Running it
 
