@@ -77,6 +77,8 @@ namespace Multiplayer.Client.Patches
     /// <summary>
     /// The factions of the commands that queued long events. A long event runs after its command, when each player's own
     /// faction is active again, so it would change goodwill or generate a map for another faction in each game.
+    /// An event queued by another event gets no faction, because no command is running then. No command of the game is
+    /// known to do this. If one does, record the faction of the outer event for the inner one.
     /// </summary>
     static class LongEventFactions
     {
