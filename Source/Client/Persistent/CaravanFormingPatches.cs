@@ -190,7 +190,8 @@ namespace Multiplayer.Client.Persistent
             var comp = map.MpComp();
             var session = comp.CreateCaravanFormingSession(faction, reform, null, false, designatedMeetingPoint);
 
-            if (TickPatch.currentExecutingCmdIssuedBySelf)
+            // The map may already have a session of another faction, whose window isn't for this player
+            if (TickPatch.currentExecutingCmdIssuedBySelf && session.SentByOwner)
             {
                 CaravanFormingProxy dialog = session.OpenWindow();
                 if (!routePlannerWaypoint.HasValue)

@@ -102,6 +102,9 @@ namespace Multiplayer.Client
                     int thingId = data.ReadInt32();
                     if (thingId == -1) return null;
 
+                    // A change without a target is skipped
+                    if (session is CaravanFormingSession { SentByOwner: false }) return null;
+
                     var transferable = session.GetTransferableByThingId(thingId);
 
                     return new MpTransferableReference(session, transferable);

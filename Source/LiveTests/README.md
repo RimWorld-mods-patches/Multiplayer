@@ -113,9 +113,9 @@ RIMW-266 and RIMW-267, and CAT10 until RIMW-249. CAT12 is BLOCKED as long as CAT
 
 `caravan-forming` hosts two colonies with async time and checks that only the players of the colony that forms or
 reforms a caravan see its window and change it. It isn't part of a normal run: name it with `--suite caravan-forming`.
-CF01 to CF03 fail until RIMW-271 is fixed. After a failed case the client joins anew, and the next case starts with a
-camp of its own. Only CF02 runs headless: the others need the game windows. A local build of Multiplayer needs its
-translations (`git submodule update --init Languages`), as the cases find the window on the Dialogs button by its text.
+After a failed case the client joins anew, and the next case starts with a camp of its own. Only CF02 runs headless: the
+others need the game windows. A local build of Multiplayer needs its translations (`git submodule update --init
+Languages`), as the cases find the window on the Dialogs button by its text.
 
 - The camp is made inside a synced command (`Live: camp`), not in a long event as the caravan's button does.
 - `Live: forming command` sends one synced command of the session, or changes a pawn's count, from a player without a

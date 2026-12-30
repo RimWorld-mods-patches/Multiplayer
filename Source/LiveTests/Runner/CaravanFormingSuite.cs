@@ -193,6 +193,21 @@ internal sealed class CaravanFormingSuite(Peer hostPeer, Peer clientPeer, Cancel
                 + $"button of {string.Join(", ", offered)}");
         if (await HasWindowAsync(other.Player))
             problems.Add($"The {other.Player.Role} of {other.Name} has the window of {owner.Name}'s caravan open");
+
+        // The other player starts a caravan of their own at the same camp, which has a session already.
+        await UseWindowAsync(other.Player, "close");
+        var before = await FormingAsync();
+        var (after, reached, apart) = await SendAsync(() => UseWindowAsync(other.Player, "open", new JsonObject { ["map"] = camp.Name }));
+        if (apart != null) throw new CaseFailure($"After the {other.Player.Role} of {other.Name} started a caravan there too: {apart}", evidence);
+        if (!reached) problems.Add($"The start of a caravan by the {other.Player.Role} of {other.Name} did not reach both games");
+        var changes = Acceptance.Differences(before, after, "before", "after");
+        if (changes.Count > 0)
+            problems.Add($"The {other.Player.Role} of {other.Name} started a caravan there too, which changed {string.Join(", ", changes.Take(3))}");
+        if (await HasWindowAsync(other.Player))
+        {
+            problems.Add($"The {other.Player.Role} of {other.Name} started a caravan there too, and got the window of {owner.Name}'s caravan");
+            await UseWindowAsync(other.Player, "close");
+        }
     }
 
     private async Task<bool> HasWindowAsync(Peer peer) =>
@@ -252,11 +267,14 @@ internal sealed class CaravanFormingSuite(Peer hostPeer, Peer clientPeer, Cancel
     }
 
     // Sends one command without a window, and waits until both games ran it. Apart says how the games differ after it.
-    private async Task<(JsonObject? After, bool Reached, string? Apart)> SendAsync(Peer sender, Camp camp, string command)
+    private Task<(JsonObject? After, bool Reached, string? Apart)> SendAsync(Peer sender, Camp camp, string command) =>
+        SendAsync(() => sender.RequestAsync("forming command", "forming_command",
+            new JsonObject { ["map"] = camp.Name, ["command"] = command, ["pawn"] = camp.Traveller }, ct));
+
+    private async Task<(JsonObject? After, bool Reached, string? Apart)> SendAsync(Func<Task> send)
     {
         var start = await WaitPair();
-        await sender.RequestAsync("forming command", "forming_command",
-            new JsonObject { ["map"] = camp.Name, ["command"] = command, ["pawn"] = camp.Traveller }, ct);
+        await send();
         try
         {
             var arrived = start;

@@ -28,6 +28,10 @@ namespace Multiplayer.Client
 
         public override bool IsSessionValid => map != null && faction != null;
 
+        // Only for synced commands: there, Faction.OfPlayer is the faction of the player who sent the command,
+        // on every computer.
+        internal bool SentByOwner => faction == Faction.OfPlayer;
+
         // Used when saving and loading
         private CaravanFormingSession(Map map) : base(map)
         {
@@ -108,6 +112,8 @@ namespace Multiplayer.Client
         [SyncMethod]
         public void ChooseRoute(PlanetTile destination)
         {
+            if (!SentByOwner) return;
+
             var dialog = PrepareDummyDialog();
             dialog.Notify_ChoseRoute(destination);
 
@@ -120,6 +126,8 @@ namespace Multiplayer.Client
         [SyncMethod]
         public void TryReformCaravan()
         {
+            if (!SentByOwner) return;
+
             if (PrepareDummyDialog().TryReformCaravan())
                 Remove();
         }
@@ -127,6 +135,8 @@ namespace Multiplayer.Client
         [SyncMethod]
         public void TryFormAndSendCaravan()
         {
+            if (!SentByOwner) return;
+
             if (PrepareDummyDialog().TryFormAndSendCaravan())
                 Remove();
         }
@@ -134,6 +144,8 @@ namespace Multiplayer.Client
         [SyncMethod(debugOnly = true)]
         public void DebugTryFormCaravanInstantly()
         {
+            if (!SentByOwner) return;
+
             if (PrepareDummyDialog().DebugTryFormCaravanInstantly())
                 Remove();
         }
@@ -141,6 +153,8 @@ namespace Multiplayer.Client
         [SyncMethod]
         public void Reset()
         {
+            if (!SentByOwner) return;
+
             transferables.ForEach(t => t.CountToTransfer = 0);
             uiDirty = true;
         }
@@ -148,6 +162,8 @@ namespace Multiplayer.Client
         [SyncMethod]
         public void Cancel()
         {
+            if (!SentByOwner) return;
+
             Remove();
         }
 
@@ -162,6 +178,8 @@ namespace Multiplayer.Client
         [SyncMethod]
         public void SetAutoSelectTravelSupplies(bool value)
         {
+            if (!SentByOwner) return;
+
             if (autoSelectTravelSupplies != value)
             {
                 autoSelectTravelSupplies = value;
@@ -199,6 +217,9 @@ namespace Multiplayer.Client
 
         public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
         {
+            if (entry.map != map || faction != Multiplayer.RealPlayerFaction)
+                return null;
+
             return new FloatMenuOption("MpCaravanFormingSession".Translate(), () =>
             {
                 OpenWindow();
