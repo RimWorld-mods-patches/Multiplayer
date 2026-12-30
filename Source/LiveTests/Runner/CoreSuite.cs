@@ -6,7 +6,8 @@ internal static partial class Suites
 {
     // The first is the default. The others can hold cases that fail until their fix is merged.
     static partial void RegisterCasePack(List<SuiteDefinition> suites) =>
-        suites.AddRange([CoreSuite.Definition, .. CaravanAttackSuite.Definitions, CaravanFormingSuite.Definition]);
+        suites.AddRange([CoreSuite.Definition, .. CaravanAttackSuite.Definitions, CaravanFormingSuite.Definition,
+            CaravanMeetingsSuite.Definition]);
 }
 
 /// <summary>Multiplayer's own cases.</summary>
