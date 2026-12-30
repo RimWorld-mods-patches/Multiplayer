@@ -4,9 +4,9 @@ namespace LiveTests.Runner;
 
 internal static partial class Suites
 {
-    // The first is the default.
+    // The first is the default. The others can hold cases that fail until their fix is merged.
     static partial void RegisterCasePack(List<SuiteDefinition> suites) =>
-        suites.AddRange([CoreSuite.Definition, .. CaravanAttackSuite.Definitions]);
+        suites.AddRange([CoreSuite.Definition, .. CaravanAttackSuite.Definitions, CaravanFormingSuite.Definition]);
 }
 
 /// <summary>Multiplayer's own cases.</summary>

@@ -9,7 +9,8 @@ downloads the version the harness pins.
 |---|---|
 | `Runner/CoreSuite.cs` | The `core` suite, MP01–MP20: the default |
 | `Runner/CaravanAttackSuite.cs` | The five `caravan-attack` suites, CAT01–CAT13 |
-| `TestMod/` | Their actions in the test mod: the stockpile and pawn fixture, the marker, ritual and desync cases, and the battles of caravans |
+| `Runner/CaravanFormingSuite.cs` | The `caravan-forming` suite, CF01–CF05 |
+| `TestMod/` | Their actions in the test mod: the stockpile and pawn fixture, the marker, ritual and desync cases, the battles of caravans, and forming a caravan |
 | `livetests.proj` | The harness pin (repository, version, commit) and this repo's settings |
 | `livetests-wrapper.targets` | The harness's wrapper, copied unchanged |
 | `livetests.json` | The dependency manifest: Multiplayer is this repo's own mod |
@@ -107,6 +108,21 @@ RIMW-266 and RIMW-267, and CAT10 until RIMW-249. CAT12 is BLOCKED as long as CAT
   the way, and the caravan then never arrives.
 - The games are compared through what each holds of every colony (the state group `battles`), never through the active
   one, which is another in each game.
+
+### Caravan forming
+
+`caravan-forming` hosts two colonies with async time and checks that only the players of the colony that forms or
+reforms a caravan see its window and change it. It isn't part of a normal run: name it with `--suite caravan-forming`.
+CF01 to CF03 fail until RIMW-271 is fixed. After a failed case the client joins anew, and the next case starts with a
+camp of its own. Only CF02 runs headless: the others need the game windows. A local build of Multiplayer needs its
+translations (`git submodule update --init Languages`), as the cases find the window on the Dialogs button by its text.
+
+- The camp is made inside a synced command (`Live: camp`), not in a long event as the caravan's button does.
+- `Live: forming command` sends one synced command of the session, or changes a pawn's count, from a player without a
+  window, as a player of another colony could. A command that doesn't reach both games is a problem of its own. When "send" or "reform" does nothing for them, the owner sends it too, and it must work then: the game
+  may have refused it for another reason than the sender.
+- `Live: forming window` uses the window as its controls do, but doesn't draw it, so the cases don't show whether a
+  control is greyed out.
 
 ## Running it
 
