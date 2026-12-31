@@ -9,6 +9,9 @@ public class PacketTest
 {
     private static IEnumerable<IPacket> RoundtripPackets()
     {
+        yield return new ServerDisconnectPacket { reason = MpDisconnectReason.ServerStarting };
+        yield return new ServerDisconnectPacket { reason = MpDisconnectReason.Protocol, data = [0, 42, 255] };
+
         yield return new ClientCursorPacket(1);
 
         yield return new ClientCursorPacket(2)
