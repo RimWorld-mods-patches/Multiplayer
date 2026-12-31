@@ -24,6 +24,9 @@ public static partial class Actions
         Sync.RegisterSyncMethod(typeof(Actions), nameof(MakeCamp));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(ClearForming));
         StateGroups["forming"] = _ => FormingState();
+        // The messages at the top left of this player's screen, which stay there for 13 seconds.
+        StateGroups["messages"] = _ => ((List<Message>)AccessTools.Field(typeof(Messages), "liveMessages").GetValue(null))
+            .Select(m => m.text).ToArray();
     }
 
     /// <summary>

@@ -52,6 +52,7 @@ public static partial class Actions
         SnapshotFields.Add(FixtureSnapshot);
         RegisterCaravanAttack();
         RegisterCaravanForming();
+        RegisterCaravanMeetings();
         RegisterFounding();
     }
 
