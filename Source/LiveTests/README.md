@@ -8,8 +8,11 @@ downloads the version the harness pins.
 | Path | What it is |
 |---|---|
 | `Runner/CoreSuite.cs` | The `core` suite, MP01–MP20: the default |
-| `Runner/CaravanAttackSuite.cs` | The five `caravan-attack` suites, CAT01–CAT12 |
-| `TestMod/` | Their actions in the test mod: the stockpile and pawn fixture, the marker, ritual and desync cases, and the battles of caravans |
+| `Runner/CaravanAttackSuite.cs` | The five `caravan-attack` suites, CAT01–CAT13 |
+| `Runner/CaravanFormingSuite.cs` | The `caravan-forming` suite, CF01–CF05 |
+| `Runner/CaravanMeetingsSuite.cs` | The `caravan-meetings` suite, CM01–CM11 |
+| `Runner/LongGameSuite.cs` | The `long-game` and `long-game-arbiter` suites, LG01–LG04 |
+| `TestMod/` | Their actions in the test mod: the stockpile and pawn fixture, the marker, ritual and desync cases, the battles of caravans, forming a caravan, caravan meetings, and founding a colony |
 | `livetests.proj` | The harness pin (repository, version, commit) and this repo's settings |
 | `livetests-wrapper.targets` | The harness's wrapper, copied unchanged |
 | `livetests.json` | The dependency manifest: Multiplayer is this repo's own mod |
@@ -91,21 +94,67 @@ name them with `--suite`. All of them run headless.
 |---|---|---|
 | `caravan-attack` | One colony | CAT01, CAT02 |
 | `caravan-attack-async` | One colony, async time | CAT03 |
-| `caravan-attack-arbiter` | One colony, the arbiter | CAT04, CAT05 |
+| `caravan-attack-arbiter` | One colony, the arbiter | CAT04, CAT05, CAT13 |
 | `caravan-attack-colonies` | Two colonies | CAT06, CAT07, CAT09, CAT08, CAT10, in this order |
 | `caravan-attack-colonies-arbiter` | Two colonies, the arbiter | CAT11, CAT12 |
 
-CAT01 fails until RIMW-265 is fixed, CAT06 and CAT11 until RIMW-266, CAT07 until RIMW-267, CAT08 and CAT12 until both
-RIMW-266 and RIMW-267, and CAT10 until RIMW-249. CAT12 is BLOCKED as long as CAT11 fails.
+CAT07, CAT08 and CAT12 fail until RIMW-267 is fixed, and CAT10 until RIMW-249.
 
 - A case goes on with the battle of the one before it. After a failed case the client joins anew, so that both games have
   the host's battle and the next case finds its own faults. The arbiter can't join again, so with one the next case is
   BLOCKED instead.
 - The caravan's owner fires the incident and chooses to attack. Who else may answer a meeting isn't tested here.
 - On a battle map nobody is hurt (`Live: battle rules`), so that a battle can go on for an hour and ends only when the case
-  removes the enemies (`Live: remove enemies`).
+  removes the enemies (`Live: remove enemies`). Nobody falls ill by chance either: a colonist can die of a heart attack on
+  the way, and the caravan then never arrives.
 - The games are compared through what each holds of every colony (the state group `battles`), never through the active
   one, which is another in each game.
+
+### Caravan forming
+
+`caravan-forming` hosts two colonies with async time and checks that only the players of the colony that forms or
+reforms a caravan see its window and change it. It isn't part of a normal run: name it with `--suite caravan-forming`.
+After a failed case the client joins anew, and the next case starts with a camp of its own. Only CF02 runs headless: the
+others need the game windows. A local build of Multiplayer needs its translations (`git submodule update --init
+Languages`), as the cases find the window on the Dialogs button by its text.
+
+- The camp is made inside a synced command (`Live: camp`), not in a long event as the caravan's button does.
+- `Live: forming command` sends one synced command of the session, or changes a pawn's count, from a player without a
+  window, as a player of another colony could. A command that doesn't reach both games is a problem of its own. When "send" or "reform" does nothing for them, the owner sends it too, and it must work then: the game
+  may have refused it for another reason than the sender.
+- CF01 and CF03 also have the other player start a caravan at the same camp. They must get a message, not the window.
+- `Live: forming window` uses the window as its controls do, but doesn't draw it, so the cases don't show whether a
+  control is greyed out.
+
+### Caravan meetings
+
+`caravan-meetings` hosts two colonies without async time and checks who gets the choice in a caravan meeting or demand, and
+that both games stand still until every one is answered. It isn't part of a normal run: name it with
+`--suite caravan-meetings`. CM01 to CM08 fail until RIMW-268 is fixed. It needs the game windows, as the Dialogs button is
+part of the colonist bar, and a local build of Multiplayer needs its translations, as for `caravan-forming`.
+
+- Every check covers both games: the open dialogs, what the Dialogs button of each group on the colonist bar offers, the
+  trade window, and the clocks, looked at twice. The game runs when a caravan meets another, so a pause can only come from
+  the meeting. A case stops at the first check that finds something wrong and names all of it.
+- The caravan's owner fires the incident. A caravan bears its test name in the game too, so a dialog's text tells whose it is.
+- A fix gives its option on the Dialogs button a text of its own. Any option that isn't a trade's, a split's or a forming
+  caravan's counts as a meeting's.
+- The Dialogs button of every caravan offers an open trade of any colony, and a split opens its window for the other colony
+  too (both RIMW-499). No case fails for either; the evidence in the report shows both.
+
+### Founding a colony and a long game
+
+`long-game` and `long-game-arbiter` found a second colony, let the client join again, and run the game for 20,000 ticks.
+They aren't part of a normal run: name them with `--suite`. Both run headless.
+
+- LG01 and LG03 compare what every game gave the new colony, before anything loads the game again. It must also have the
+  spectators' ideoligion and crop yield: headless, every game can copy the same wrong colony. Colony A's crop yield is
+  halved first, so that a storyteller copied from it shows. The list of ideoligions is compared too: a starting pawn can
+  get a random one from it.
+- LG02 and LG04 find what differs only later: a colonist looks for recreation below a joy of 0.35, which takes about 16,000
+  ticks from a new colonist's.
+- With an arbiter a joining player loads the arbiter's game, not the host's. Only the host then still differs, and it is the
+  host that desyncs.
 
 ## Running it
 
