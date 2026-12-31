@@ -31,8 +31,8 @@ internal sealed class CaravanAttackSuite : MultiplayerSuite
     [
         new("caravan-attack", "One colony: its caravan attacks another and wins", ["CAT01", "CAT02"]),
         new("caravan-attack-async", "One colony with async time: its caravan attacks another", ["CAT03"], AsyncTime: true),
-        new("caravan-attack-arbiter", "One colony with an arbiter: its caravan attacks another, wins and reforms", ["CAT04", "CAT05"],
-            WithArbiter: true),
+        new("caravan-attack-arbiter", "One colony with an arbiter: its caravan attacks another, wins and reforms, and a player joins",
+            ["CAT04", "CAT05", "CAT13"], WithArbiter: true),
         // The reform follows the win of CAT07, and the ambush has a battle of its own.
         new("caravan-attack-colonies", "Two colonies: attacks, ambushes and the first visit to the escape ship",
             ["CAT06", "CAT07", "CAT09", "CAT08", "CAT10"], Colonies: true),
@@ -86,6 +86,7 @@ internal sealed class CaravanAttackSuite : MultiplayerSuite
             ["CAT10"] = EscapeShipAsync,
             ["CAT11"] = SameBattleAsync,
             ["CAT12"] = async () => new JsonObject { ["won"] = await WinAsync(Hour), ["reformed"] = await ReformAsync() },
+            ["CAT13"] = JoinAsync,
         };
         Cases = setup.Cases.Select(id => new CaseResult(id, Names[id])).ToList();
     }
@@ -104,6 +105,7 @@ internal sealed class CaravanAttackSuite : MultiplayerSuite
         ["CAT10"] = "Colony A's caravan is the first to reach the escape ship: the ship is colony A's in both games",
         ["CAT11"] = "Colony A's caravan attacks another: the arbiter makes the same battle as both players",
         ["CAT12"] = "Colony A's battle goes on for an hour, then the caravan wins, reforms and travels on: the arbiter still plays",
+        ["CAT13"] = "A player joins mid-game: the arbiter still plays after the join point",
     };
 
     public override List<CaseResult> Cases { get; }
@@ -378,6 +380,15 @@ internal sealed class CaravanAttackSuite : MultiplayerSuite
         var start = await WaitPair();
         await RunPairUntil(p => p.Zip(start).All(v => (int)v.First["game_tick"]! >= (int)v.Second["game_tick"]! + Moment), speed: "Superfast");
         await WaitSameGame();
+    }
+
+    // CAT13. The host makes a join point for the new player, and the arbiter has to load it too.
+    private async Task<JsonNode> JoinAsync()
+    {
+        await StartCaseAsync();
+        var evidence = await WarmJoinAsync();
+        await PlayOnAsync();
+        return evidence;
     }
 
     /// <summary>

@@ -69,6 +69,9 @@ namespace Multiplayer.Common
         public bool ArbiterPlaying => PlayingPlayers.Any(p => p.IsArbiter && p.status == PlayerStatus.Playing);
         public ServerPlayer HostPlayer => PlayingPlayers.First(p => p.IsHost);
 
+        /// Desyncs are found by comparing every other game with this player's: the arbiter's, or the host's without one.
+        public ServerPlayer ReferencePlayer => PlayingPlayers.FirstOrDefault(p => p.IsArbiter && p.status == PlayerStatus.Playing) ?? HostPlayer;
+
         public bool FullyStarted => running && worldData.savedGame != null;
 
         /// Whether a joiner would get past OnPreConnect. Also the condition for advertising the server at all —

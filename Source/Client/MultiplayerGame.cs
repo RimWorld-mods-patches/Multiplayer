@@ -120,6 +120,18 @@ namespace Multiplayer.Client
             return worldComp.sessionManager.AllSessions.ConcatIfNotNull(map?.MpComp().sessionManager.AllSessions);
         }
 
+        /// <summary>
+        /// Sets Faction.OfPlayer, and the faction whose data the world and all maps use.
+        /// </summary>
+        public void SetActiveFaction(Faction faction)
+        {
+            FactionContext.Set(faction);
+            worldComp.SetFaction(faction);
+
+            foreach (Map m in Find.Maps)
+                m.MpComp().SetFaction(faction);
+        }
+
         public void ChangeRealPlayerFaction(int newFaction)
         {
             ChangeRealPlayerFaction(Find.FactionManager.GetById(newFaction));
@@ -128,11 +140,7 @@ namespace Multiplayer.Client
         public void ChangeRealPlayerFaction(Faction newFaction, bool regenMapDrawers = true)
         {
             myFaction = newFaction;
-            FactionContext.Set(newFaction);
-            worldComp.SetFaction(newFaction);
-
-            foreach (Map m in Find.Maps)
-                m.MpComp().SetFaction(newFaction);
+            SetActiveFaction(newFaction);
 
             foreach (Map m in Find.Maps)
             {

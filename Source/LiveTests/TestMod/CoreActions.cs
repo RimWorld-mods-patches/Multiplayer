@@ -51,6 +51,9 @@ public static partial class Actions
         Sync.RegisterSyncMethod(typeof(Actions), nameof(DoubleFromWorld));
         SnapshotFields.Add(FixtureSnapshot);
         RegisterCaravanAttack();
+        RegisterCaravanForming();
+        RegisterCaravanMeetings();
+        RegisterFounding();
     }
 
     private static void FixtureSnapshot(Dictionary<string, object> snapshot)

@@ -309,6 +309,17 @@ public class AsyncWorldTimeComp : IExposable, ITickable
         DesiredTimeSpeed = speed;
     }
 
+    /// <summary>
+    /// Pauses the world and all maps, and clears the time votes, so that any player can start the game again. Changes the
+    /// state of the game, so only call it from code that runs at the same tick for all players.
+    /// </summary>
+    public void PauseEverywhere()
+    {
+        SetTimeEverywhere(TimeSpeed.Paused);
+        foreach (var tickable in TickPatch.AllTickables)
+            Multiplayer.GameComp.ResetAllTimeVotes(tickable.TickableId);
+    }
+
     public static float lastSpeedChange;
 
     private void HandleTimeSpeed(ScheduledCommand cmd, ByteReader data)
