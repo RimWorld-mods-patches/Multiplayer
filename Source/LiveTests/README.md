@@ -11,7 +11,8 @@ downloads the version the harness pins.
 | `Runner/CaravanAttackSuite.cs` | The five `caravan-attack` suites, CAT01–CAT13 |
 | `Runner/CaravanFormingSuite.cs` | The `caravan-forming` suite, CF01–CF05 |
 | `Runner/CaravanMeetingsSuite.cs` | The `caravan-meetings` suite, CM01–CM11 |
-| `TestMod/` | Their actions in the test mod: the stockpile and pawn fixture, the marker, ritual and desync cases, the battles of caravans, forming a caravan, and caravan meetings |
+| `Runner/LongGameSuite.cs` | The `long-game` and `long-game-arbiter` suites, LG01–LG04 |
+| `TestMod/` | Their actions in the test mod: the stockpile and pawn fixture, the marker, ritual and desync cases, the battles of caravans, forming a caravan, caravan meetings, and founding a colony |
 | `livetests.proj` | The harness pin (repository, version, commit) and this repo's settings |
 | `livetests-wrapper.targets` | The harness's wrapper, copied unchanged |
 | `livetests.json` | The dependency manifest: Multiplayer is this repo's own mod |
@@ -140,6 +141,20 @@ part of the colonist bar, and a local build of Multiplayer needs its translation
   caravan's counts as a meeting's.
 - The Dialogs button of every caravan offers an open trade of any colony, and a split opens its window for the other colony
   too (both RIMW-499). No case fails for either; the evidence in the report shows both.
+
+### Founding a colony and a long game
+
+`long-game` and `long-game-arbiter` found a second colony, let the client join again, and run the game for 20,000 ticks.
+They aren't part of a normal run: name them with `--suite`. Both run headless.
+
+- LG01 and LG03 compare what every game gave the new colony, before anything loads the game again. It must also have the
+  spectators' ideoligion and crop yield: headless, every game can copy the same wrong colony. Colony A's crop yield is
+  halved first, so that a storyteller copied from it shows. The list of ideoligions is compared too: a starting pawn can
+  get a random one from it.
+- LG02 and LG04 find what differs only later: a colonist looks for recreation below a joy of 0.35, which takes about 16,000
+  ticks from a new colonist's.
+- With an arbiter a joining player loads the arbiter's game, not the host's. Only the host then still differs, and it is the
+  host that desyncs.
 
 ## Running it
 
