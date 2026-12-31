@@ -71,6 +71,10 @@ public static partial class Actions
             foreach (var visitor in map.mapPawns.AllPawnsSpawned
                          .Where(p => p.Faction is { IsPlayer: true } && map.ParentFaction is { IsPlayer: true } && p.Faction != map.ParentFaction).ToList())
                 visitor.Destroy();
+        // The game can make a later colonist from a pawn whose caravan is gone. They must not be reported by the old name.
+        var gone = Find.WorldObjects.Caravans.Where(c => c.Faction?.IsPlayer == true)
+            .SelectMany(c => c.PawnsListForReading).Select(p => p.thingIDNumber).ToHashSet();
+        foreach (var name in Named.ids.Where(n => gone.Contains(n.Value)).Select(n => n.Key).ToList()) Named.ids.Remove(name);
         ClearBattles();
         Emit("meetings_cleared", new { });
     }
