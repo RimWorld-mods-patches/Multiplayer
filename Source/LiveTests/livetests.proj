@@ -10,7 +10,7 @@
     copy livetests-wrapper.targets from the harness's wrapper/ folder if it changed.
   -->
   <PropertyGroup>
-    <LiveTestsHarnessRepository>https://github.com/RimWorld-mods-patches/rimworld-livetests.git</LiveTestsHarnessRepository>
+    <LiveTestsHarnessRepository>https://github.com/RimOPS/rimworld-livetests.git</LiveTestsHarnessRepository>
     <LiveTestsHarnessVersion>0.1.0</LiveTestsHarnessVersion>
     <LiveTestsHarnessCommit>30aa3987b1b1741051f4ccfc88814444c4726e63</LiveTestsHarnessCommit>
 
