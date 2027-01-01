@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
@@ -24,8 +25,9 @@ public static partial class Actions
     }
 
     /// <summary>
-    /// Gives the named caravan "caravan" that much "silver", which a demand can ask for, and shows its name in the game, on
-    /// every peer, so that a dialog's text tells whose it is. For example {"caravan": "travellers", "silver": 400}.
+    /// Gives the named caravan "caravan" that much "silver" in place of its weapons and goods, and shows its name in the game,
+    /// on every peer, so that a dialog's text tells whose it is. A demand can then only ask for the silver: when it asks for
+    /// another thing first, the stack of silver can be too much for the rest, and the game makes no demand. For example {"caravan": "travellers", "silver": 400}.
     /// </summary>
     [DebugAction(Category, "Live: stock caravan", allowedGameStates = AllowedGameStates.Playing)]
     public static void StockCaravanRequest()
@@ -41,13 +43,20 @@ public static partial class Actions
         RequireSynchronized("Stocking a caravan must be synchronized");
         var caravan = (Caravan)NamedWorldObject(name);
         caravan.Name = name;
+        var left = new List<string>();
+        foreach (var pawn in caravan.PawnsListForReading)
+            foreach (var thing in pawn.equipment?.AllEquipmentListForReading.Concat<Thing>(pawn.inventory.innerContainer).ToList() ?? [])
+            {
+                left.Add($"{thing.LabelCap} ({thing.MarketValue * thing.stackCount:F0})");
+                thing.Destroy();
+            }
         if (silver > 0)
         {
             var stack = ThingMaker.MakeThing(ThingDefOf.Silver);
             stack.stackCount = silver;
             CaravanInventoryUtility.GiveThing(caravan, stack);
         }
-        Emit("caravan_stocked", new { name, silver = Silver(caravan) });
+        Emit("caravan_stocked", new { name, silver = Silver(caravan), left });
     }
 
     /// <summary>
