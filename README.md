@@ -39,7 +39,7 @@ filter/cache, and ritual scenarios still require live game testing.
 
 The [API-driven live test suite](Source/LiveTests/README.md) runs two muted native
 RimWorld 1.7 processes with isolated profiles, driven through RIMAPI by the
-[RimWorld live-test harness](https://github.com/RimWorld-mods-patches/rimworld-livetests).
+[RimWorld live-test harness](https://github.com/RimOPS/rimworld-livetests).
 It automates host/join, synchronized actions, stockpile cache/filter checks,
 reload/rejoin and desync detection, then writes a report with evidence from both
 peers. Anyone can run it: download the `Multiplayer-livetests-*` file for their OS
