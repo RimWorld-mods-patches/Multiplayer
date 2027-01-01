@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Runtime.CompilerServices;
+using HarmonyLib;
 using LudeonTK;
 using Multiplayer.API;
 using Multiplayer.Client;
@@ -49,6 +50,20 @@ public static partial class Actions
         Emit("caravan_stocked", new { name, silver = Silver(caravan) });
     }
 
+    /// <summary>
+    /// Gives up this player's settlement with the named "map", as its button does after the question whether to, for example
+    /// {"map": "B"}. Everyone on the map is lost.
+    /// </summary>
+    [DebugAction(Category, "Live: give up home", allowedGameStates = AllowedGameStates.Playing)]
+    public static void GiveUpHome()
+    {
+        var map = MapByName(Str(Request(), "map"));
+        Require(map.Parent is Settlement && map.ParentFaction == Faction.OfPlayer, "A player can only give up a settlement of their own");
+        // Multiplayer syncs it.
+        AccessTools.Method(typeof(SettlementAbandonUtility), "Abandon").Invoke(null, [map.Parent]);
+        Emit("home_given_up", new { tile = map.Tile.tileId });
+    }
+
     private static int Silver(Caravan caravan) =>
         CaravanInventoryUtility.AllInventoryItems(caravan).Where(t => t.def == ThingDefOf.Silver).Sum(t => t.stackCount);
 
@@ -67,6 +82,10 @@ public static partial class Actions
         foreach (var session in MP.WorldComp.sessionManager.AllSessions.ToList()) MP.WorldComp.sessionManager.RemoveSession(session);
         foreach (var window in Find.WindowStack.Windows.Where(w => w is Dialog_NodeTree or TradingWindow or CaravanSplittingProxy).ToList())
             window.Close(doCloseSound: false);
+        // The game can make a later colonist from a pawn whose caravan is gone. They must not be reported by the old name.
+        var gone = Find.WorldObjects.Caravans.Where(c => c.Faction?.IsPlayer == true)
+            .SelectMany(c => c.PawnsListForReading).Select(p => p.thingIDNumber).ToHashSet();
+        foreach (var name in Named.ids.Where(n => gone.Contains(n.Value)).Select(n => n.Key).ToList()) Named.ids.Remove(name);
         ClearBattles();
         Emit("meetings_cleared", new { });
     }

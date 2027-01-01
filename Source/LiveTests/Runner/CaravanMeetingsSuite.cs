@@ -22,6 +22,9 @@ internal sealed class CaravanMeetingsSuite(Peer hostPeer, Peer clientPeer, Cance
     /// <summary>Logged by the fix when a player answers for another colony, or too late.</summary>
     private const string RefusedLog = "refused caravan encounter choice";
 
+    /// <summary>Logged by the game when it loads a trade whose goods are in no save.</summary>
+    private const string BrokenTradeLog = "lacks AnyThing";
+
     /// <summary>Between the two looks at a game that should stand still, or run.</summary>
     private const int LookMilliseconds = 2000;
 
@@ -59,9 +62,12 @@ internal sealed class CaravanMeetingsSuite(Peer hostPeer, Peer clientPeer, Cance
         new("CM06", "Both colonies have a meeting: colony B answers first, and the game waits for colony A") { NeedsWindow = true },
         new("CM07", "Colony A trades with the caravan it met: the game is paused until the trade is over") { NeedsWindow = true },
         new("CM08", "Colony A trades while colony B has a demand: the game is paused until both are over") { NeedsWindow = true },
-        new("CM09", "Colony A attacks the caravan it met: the meeting ends, and the battle map opens paused") { NeedsWindow = true },
+        new("CM09", "Colony A attacks the caravan it met: the meeting ends, and the battle map opens paused, for colony A's player only") { NeedsWindow = true },
         new("CM10", "A join point is made during colony A's meeting: the meeting ends in both games, and they go on") { NeedsWindow = true },
         new("CM11", "Colony A splits a caravan: both games are paused until it is done") { NeedsWindow = true },
+        new("CM12", "The client joins while colony A trades with the caravan it met: the trade ends in both games, and they go on") { NeedsWindow = true },
+        new("CM13", "Colony B trades after it gave up its only map: both games are paused until the trade is over") { NeedsWindow = true },
+        new("CM14", "Neither colony has a map, and colony A's caravan has a meeting: both games are paused until it is answered") { NeedsWindow = true },
     ];
 
     public override async Task RunAsync()
@@ -77,6 +83,8 @@ internal sealed class CaravanMeetingsSuite(Peer hostPeer, Peer clientPeer, Cance
             }),
             ("CM05", e => TwoAsync(a!, b!, secondDemands: true, e)), ("CM06", e => TwoAsync(b!, a!, secondDemands: false, e)),
             ("CM07", TradeAsync), ("CM08", TradeDuringDemandAsync), ("CM09", AttackAsync), ("CM10", JoinPointAsync), ("CM11", SplitAsync),
+            ("CM12", JoinDuringTradeAsync), ("CM13", TradeWithoutHomeAsync),
+            ("CM14", MeetingWithoutMapsAsync),
         ];
         foreach (var (id, run) in cases)
         {
@@ -366,8 +374,15 @@ internal sealed class CaravanMeetingsSuite(Peer hostPeer, Peer clientPeer, Cance
         await WaitCaravanSentAsync(sent);
         await RunUntilArrivedAsync(sent);
         await ResumeAsync();
+        var before = (await WaitPair())[1];
         await AnswerAsync(await MeetAsync(party), "CaravanMeeting_Attack");
-        await WaitPair(p => p.All(v => v["long_event"] == null && v["battles"] is JsonObject { Count: 1 }), 120);
+        var after = (await WaitPair(p => p.All(v => v["long_event"] == null && v["battles"] is JsonObject { Count: 1 }), 120))[1];
+        evidence["client_looks_at"] = new JsonObject
+        {
+            ["before"] = $"{before["view"]} {before["current_map"]}", ["after"] = $"{after["view"]} {after["current_map"]}",
+        };
+        if ((string?)before["view"] != (string?)after["view"] || I(before, "current_map") != I(after, "current_map"))
+            throw new CaseFailure("The client (colony B) was taken to colony A's battle", evidence);
         await CheckAsync("after the attack", evidence, [], paused: true);
     }
 
@@ -387,11 +402,63 @@ internal sealed class CaravanMeetingsSuite(Peer hostPeer, Peer clientPeer, Cance
         await NoThreatsAsync();
         await ResumeAsync();
         await CheckAsync("after the join point", evidence, []);
-        // Long enough for Multiplayer to compare the games again.
+        await StayInSyncAsync();
+    }
+
+    // Long enough for Multiplayer to compare the games again.
+    private async Task StayInSyncAsync()
+    {
         var start = await WaitPair();
         await WaitPair(p => I(p[1], "last_valid_tick") > I(start[1], "last_valid_tick")
             && p.Zip(start).All(v => I(v.First, "game_tick") >= I(v.Second, "game_tick") + 300));
     }
+
+    // The met caravan is on no tile, so no save holds it or its goods. The client joins through a save of the host's game,
+    // which the host loads too.
+    private async Task JoinDuringTradeAsync(JsonObject evidence)
+    {
+        var party = await CaravanAsync(a!);
+        await ResumeAsync();
+        await AnswerAsync(await MeetAsync(party), "CaravanMeeting_Trade");
+        await CheckAsync("while the caravan trades", evidence, [], trading: party);
+        evidence["join"] = await WarmJoinAsync();
+        await TakeColonyAsync(client, ColonyB);
+        await NoThreatsAsync();
+        await MeetingsAsync(s => s["sessions"]!.AsArray().Count + s["trades"]!.AsArray().Count == 0
+            && s["caravans"]!.AsArray() is { Count: 1 } caravans && (int?)caravans[0]!["silver"] == 400);
+        if (logs.SelectMany(l => l.ReadNewLines()).FirstOrDefault(l => l.Contains(BrokenTradeLog)) is { } broken)
+            throw new CaseFailure("A game loaded a trade without its goods: " + broken, evidence);
+        await ResumeAsync();
+        await CheckAsync("after the client joined", evidence, []);
+        await StayInSyncAsync();
+    }
+
+    // Colony B has no map for another case after this one.
+    private async Task TradeWithoutHomeAsync(JsonObject evidence)
+    {
+        var party = await CaravanAsync(b!);
+        await GiveUpHomeAsync(b!);
+        await ResumeAsync();
+        await AnswerAsync(await MeetAsync(party), "CaravanMeeting_Trade");
+        await CheckAsync("while the caravan trades", evidence, [], trading: party);
+        await CloseTradeAsync(party);
+        await CheckAsync("after the trade", evidence, []);
+    }
+
+    // The last case. Maps hold the time for a meeting when there are any, and the world must do it without them.
+    private async Task MeetingWithoutMapsAsync(JsonObject evidence)
+    {
+        var party = await CaravanAsync(a!);
+        await GiveUpHomeAsync(a!);
+        await ResumeAsync();
+        var meeting = await MeetAsync(party);
+        await CheckAsync("while the caravan meets another", evidence, [meeting]);
+        await AnswerAsync(meeting, meeting.Leave);
+        await CheckAsync("after the caravan moved on", evidence, []);
+    }
+
+    private Task GiveUpHomeAsync(Colony colony) => CommandAsync(colony.Player, "Giving up the home", () =>
+        colony.Player.RequestAsync("give up home", "home_given_up", new JsonObject { ["map"] = colony.Home }, ct));
 
     // The window also opens for the other colony. The case is about the pause, so that only shows in the evidence.
     private async Task SplitAsync(JsonObject evidence)
