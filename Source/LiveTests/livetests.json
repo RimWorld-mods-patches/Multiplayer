@@ -1,0 +1,7 @@
+{
+  "name": "Multiplayer",
+  "issues": "RimWorld-mods-patches/Multiplayer",
+  "mods": [
+    { "packageId": "rwmt.multiplayer", "name": "Multiplayer", "source": "self" }
+  ]
+}

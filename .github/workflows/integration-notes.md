@@ -9,6 +9,7 @@ incomplete, or incompatible.**
 |------------------------------------------------------|-----------------------------------------------------------------------------------------|
 | `Multiplayer-mod-integration.<date>+<commit>.zip`    | **Mod** — install into RimWorld. Enough to **host** or **join** in-game.                |
 | `Multiplayer-server-integration.<date>+<commit>.zip` | **Standalone server** (optional) — headless process only. Not a substitute for the mod. |
+| `Multiplayer-livetests-integration.<date>+<commit>-<os>` | **Live tests** (optional) — checks this build on your PC; see [Live tests](#live-tests) below. |
 
 Use matching `<date>+<commit>` on both when you use the server zip. Most groups only need the **mod**.
 
@@ -20,9 +21,8 @@ Use matching `<date>+<commit>` on both when you use the server zip. Most groups 
 
 Ensure that you have installed:
 
-- [ ] RimWorld **1.6** (build ≥ 1.6.4491)
-- [ ] **Prepatcher** mod from [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=2934420800) (or
-  follow the [manual install](https://github.com/Zetrith/Prepatcher#installation) on GitHub)
+- [ ] RimWorld **1.7**
+- [ ] **Harmony 3** mod from [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077)
 
 ### Install the mod (5 steps)
 
@@ -44,15 +44,15 @@ Ensure that you have installed:
     - macOS: double-click extracts next to the zip (often Downloads) — then move `Multiplayer` into `Mods`.
     - Linux: `unzip` or your archive app, then move `Multiplayer` into `Mods` if needed.
 5. Start RimWorld. In **Mods**:
-    - Enable **Prepatcher** and **Multiplayer [Integration]**.
+    - Enable **Harmony 3** and **Multiplayer [Integration]**.
     - Do not also enable Workshop **Multiplayer** (the one with Steam icon).
-    - Load order (top → bottom): Core → enabled expansions → **Prepatcher** → **Multiplayer [Integration]** → other
+    - Load order (top → bottom): **Harmony 3** → Core → enabled expansions → **Multiplayer [Integration]** → other
       mods.
 
 ### Verify the mod
 
 - [ ] Folder path is `Mods/Multiplayer/` (not `Mods/<wrapper>/Multiplayer/`).
-- [ ] **Prepatcher** and **Multiplayer [Integration]** are enabled; Workshop **Multiplayer** is off.
+- [ ] **Harmony 3** and **Multiplayer [Integration]** are enabled; Workshop **Multiplayer** is off.
 - [ ] Load order matches step 5.
 - [ ] On the Mods screen those two mods show no yellow/red warnings; after **Continue**, the main menu loads normally.
 
@@ -65,9 +65,28 @@ main menu).
 |----------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Two Multiplayer entries / Workshop conflicts | Disable Workshop Multiplayer; restart                                                                                                                                                                                               |
 | Mod under a subfolder                        | Path must be `Mods/Multiplayer/` — move the inner folder up                                                                                                                                                                         |
-| Wrong version / won’t load                   | Update RimWorld to 1.6 (≥ 1.6.4491)                                                                                                                                                                                                 |
-| Prepatcher / Multiplayer launch errors       | Resubscribe or reinstall Prepatcher ([Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=2934420800) / [manual install](https://github.com/Zetrith/Prepatcher#installation)); keep it above Multiplayer [Integration] |
+| Wrong version / won’t load                   | Update RimWorld to 1.7                                                                                                                                                                                                 |
+| Harmony / Multiplayer launch errors | Update Harmony 3; disable old Prepatcher builds that supply Harmony 2.4.x |
 | Players can’t join each other                | Same mod zip filename (`<date>+<commit>`) for everyone                                                                                                                                                                              |
+
+---
+
+## Live tests
+
+Optional: help test this build. One program starts two muted RimWorld 1.7 windows, connects them, runs the
+multiplayer scenarios for 5–10 minutes and writes a report. It uses whatever DLC you own, which covers cases we can't.
+Close RimWorld first; your saves, settings and mod list are not changed.
+
+1. Download the file for your computer from **Assets**:
+    - Windows: `…-windows.exe`. Double-click it; if SmartScreen warns, choose **More info → Run anyway**.
+    - Mac with Apple silicon (M1 or later): `…-macos-apple-silicon.zip`. Intel Mac: `…-macos-intel.zip`.
+      Double-click the zip, then double-click `multiplayer-livetests`. The first time, macOS blocks it: open
+      **System Settings → Privacy & Security**, choose **Open Anyway**, and start it again.
+2. Leave the two game windows alone until it prints `Result:`.
+3. It opens a prefilled GitHub issue link and the results folder. Submit the issue and drag `report.zip` into it.
+
+The first run downloads RIMAPI from GitHub, so it needs internet. A GOG or non-Steam install: run it from a terminal
+with `--game "<RimWorld folder>"`. `--help` lists the other options.
 
 ---
 
@@ -80,9 +99,9 @@ server zip required. Put the server zip only on the machine that runs the headle
 
 Ensure that you have installed:
 
-- [ ] **.NET 8 Runtime** — [Download .NET 8](https://dotnet.microsoft.com/download/dotnet/8.0) (if you hesitate what to
+- [ ] **.NET 10 Runtime** — [Download .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0) (if you hesitate what to
   choose on this page then not the SDK, not ASP.NET); check with `dotnet --list-runtimes`
-  for `Microsoft.NETCore.App 8.x`
+  for `Microsoft.NETCore.App 10.x`
 
 ### Install the server (2 steps)
 
@@ -129,7 +148,7 @@ Other players should wait until step 5.
 
 | What you see                                          | Fix                                                                                      |
 |-------------------------------------------------------|------------------------------------------------------------------------------------------|
-| Headless server won’t start                           | Install .NET 8 Runtime; `dotnet --list-runtimes` shows `Microsoft.NETCore.App 8.x`       |
+| Headless server won’t start                           | Install .NET 10 Runtime; `dotnet --list-runtimes` shows `Microsoft.NETCore.App 10.x`       |
 | Can’t connect / bootstrap UI never opens              | Matching mod zip + stamp; address is `IP:30502`; server still running from the OS folder |
 | Stamp / version mismatch errors                       | Same `<date>+<commit>` on mod zip, server zip, and `modVersion` suffix                   |
 | LAN works, internet friends cannot                    | Forward / allow **UDP 30502** to the server PC (TCP 30502 if the firewall asks)          |

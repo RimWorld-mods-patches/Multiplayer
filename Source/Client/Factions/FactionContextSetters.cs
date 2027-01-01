@@ -3,6 +3,7 @@ using RimWorld;
 using RimWorld.Planet;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Verse;
 
 namespace Multiplayer.Client.Factions;
@@ -54,12 +55,54 @@ static class MapGenFactionPatch
         if (gravship != null)
             return gravship.Faction;
 
+        // PlayerControlledCaravanAt only finds caravans of Faction.OfPlayer, which can be another faction for each player
+        // here. Checked last, as a caravan can also stand where something of another colony arrives.
+        var anyCaravan = worldObjectsHolder.Caravans.Find(c => c.Tile == tile && c.Faction.CanOwnThings());
+        if (anyCaravan != null)
+            return anyCaravan.Faction;
+
         return TileFactionContext.GetFactionForTile(tile);
     }
 
     static void Finalizer()
     {
         FactionContext.Pop();
+    }
+}
+
+// The world ticks as the spectators, who have neither enemies nor colonists. The battle has to be won by the colony that
+// fights it: it gets the letter, and one of its colonists the tale.
+[HarmonyPatch(typeof(CaravansBattlefield), nameof(CaravansBattlefield.CheckWonBattle))]
+static class CheckWonBattleFactionPatch
+{
+    static bool Prefix(CaravansBattlefield __instance, ref Map __state)
+    {
+        if (Multiplayer.Client == null || __instance.WonBattle) return true;
+
+        var owner = GetOwner(__instance.Map);
+        // Nobody is left to win it. The spectators can't.
+        if (owner == null) return Faction.OfPlayer.CanOwnThings();
+
+        __state = __instance.Map;
+        __state.PushFaction(owner);
+        return true;
+    }
+
+    // Only looks at who is on the map, which is the same for every player. Another colony's caravan can join the battle: it
+    // then goes on while any of them has enemies.
+    private static Faction GetOwner(Map map)
+    {
+        var colonies = Find.FactionManager.AllFactionsListForReading
+            .Where(f => f.CanOwnThings() && map.mapPawns.FreeHumanlikesOfFaction(f).Count > 0)
+            .OrderBy(f => f.loadID)
+            .ToList();
+
+        return colonies.Find(f => GenHostility.AnyHostileActiveThreatTo(map, f)) ?? colonies.FirstOrDefault();
+    }
+
+    static void Finalizer(Map __state)
+    {
+        __state?.PopFaction();
     }
 }
 

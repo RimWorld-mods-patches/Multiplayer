@@ -38,6 +38,37 @@ public class ServerTest
     }
 
     [Test]
+    public void EarlyJoinReceivesServerStartingThenCanRetry()
+    {
+        var server = MakeServer(out var port, ready: false);
+        var listener = new TestNetListener(typeof(TestJoiningState));
+        var client = new NetManager(listener);
+        teardownActions.Add(() => client.Stop());
+        Assert.That(client.Start(), Is.True);
+
+        client.Connect("127.0.0.1", port, "");
+        WaitUntil("early rejection", () =>
+        {
+            client.PollEvents();
+            return listener.rejection != null;
+        }, () => $"AcceptingConnections={server.AcceptingConnections}");
+
+        Assert.That(listener.rejection, Is.EqualTo(new byte[] { (byte)MpDisconnectReason.ServerStarting }));
+        Assert.That(server.playerManager.Players, Is.Empty);
+
+        server.Enqueue(() => server.worldData.savedGame = []);
+        WaitUntil("server ready", () => server.AcceptingConnections, () => $"running={server.running}");
+
+        client.Connect("127.0.0.1", port, "");
+        WaitUntil("retry completed", () =>
+        {
+            client.PollEvents();
+            return server.InitDataState == InitDataState.Complete &&
+                   listener.conn?.State == ConnectionStateEnum.Disconnected;
+        }, () => $"InitDataState={server.InitDataState} client={listener.conn?.State}");
+    }
+
+    [Test]
     public async Task JoinPointAbortUnblocksWaiters()
     {
         var server = new MultiplayerServer(new ServerSettings
@@ -192,7 +223,7 @@ public class ServerTest
         }) { IsBackground = true }.Start();
     }
 
-    private MultiplayerServer MakeServer(out int port)
+    private MultiplayerServer MakeServer(out int port, bool ready = true)
     {
         var server = MultiplayerServer.instance = new MultiplayerServer(new ServerSettings
         {
@@ -206,7 +237,8 @@ public class ServerTest
             running = true
         };
 
-        server.worldData.savedGame = Array.Empty<byte>();
+        if (ready)
+            server.worldData.savedGame = Array.Empty<byte>();
 
         var badEndpoint = server.settings.TryParseEndpoints(out var endpoints);
         Assert.That(badEndpoint, Is.Null);
@@ -217,6 +249,8 @@ public class ServerTest
         port = liteNet.netManagers[0].manager.LocalPort;
 
         var serverThread = new Thread(server.Run) { IsBackground = true };
+        // Register the loop thread so TryStop's join contract is exercised here too.
+        server.serverThread = serverThread;
         serverThread.Start();
 
         teardownActions.Add(() =>

@@ -28,8 +28,8 @@ namespace Multiplayer.Common
             if (method.Name == LoggerMethodName)
                 return false;
 
-            // Extern, so the body lives in a native library and there is nothing to wrap. This assembly
-            // declares two, in ArbiterWindowFix. Tested via MethodAttributes rather than a dedicated
+            // Extern, so the body lives in a native library and there is nothing to wrap. The client
+            // declares some in SimpleProfiler. Tested via MethodAttributes rather than a dedicated
             // property, because MethodBase exposes no IsPInvokeImpl on every target framework here.
             if ((method.Attributes & MethodAttributes.PinvokeImpl) != 0)
                 return false;

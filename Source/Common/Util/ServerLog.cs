@@ -5,6 +5,7 @@ namespace Multiplayer.Common
     public static class ServerLog
     {
         public static Action<string>? info;
+        public static Action<string>? warning;
         public static Action<string>? error;
         public static bool detailEnabled;
         public static bool verboseEnabled;
@@ -20,6 +21,14 @@ namespace Multiplayer.Common
         public static void Detail(string s)
         {
             if (detailEnabled)
+                Console.WriteLine(s);
+        }
+
+        public static void Warning(string s)
+        {
+            if (warning != null)
+                warning(s);
+            else
                 Console.WriteLine(s);
         }
 

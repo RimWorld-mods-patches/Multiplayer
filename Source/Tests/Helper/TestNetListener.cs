@@ -8,6 +8,7 @@ namespace Tests;
 public class TestNetListener(Type joiningStateType) : INetEventListener
 {
     public ConnectionBase? conn;
+    public byte[]? rejection;
     private readonly Type joiningStateType = joiningStateType;
 
     public void OnPeerConnected(NetPeer peer)
@@ -26,6 +27,9 @@ public class TestNetListener(Type joiningStateType) : INetEventListener
 
     public void OnPeerDisconnected(NetPeer peer, DisconnectInfo disconnectInfo)
     {
+        if (disconnectInfo.Reason == DisconnectReason.ConnectionRejected)
+            rejection = disconnectInfo.AdditionalData.GetRemainingBytes();
+
         Console.WriteLine($"Peer disconnected {disconnectInfo.Reason}");
     }
 

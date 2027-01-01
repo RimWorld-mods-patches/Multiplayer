@@ -168,6 +168,10 @@ namespace Multiplayer.Client.AsyncTime
 
             // The newly generated map
             Find.Maps.LastOrDefault()?.AsyncTime().slower.SignalForceNormalSpeedShort();
+
+            // With async time, a new map already starts paused, see MapSetup
+            if (!Multiplayer.GameComp.asyncTime)
+                Multiplayer.AsyncWorldTime.PauseEverywhere();
         }
     }
 
@@ -210,9 +214,7 @@ namespace Multiplayer.Client.AsyncTime
             }
             else
             {
-                Multiplayer.AsyncWorldTime.SetTimeEverywhere(TimeSpeed.Paused);
-                foreach (var tickable in TickPatch.AllTickables)
-                    Multiplayer.GameComp.ResetAllTimeVotes(tickable.TickableId);
+                Multiplayer.AsyncWorldTime.PauseEverywhere();
             }
         }
     }

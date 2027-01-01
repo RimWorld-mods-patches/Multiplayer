@@ -24,12 +24,6 @@ namespace Multiplayer.Client
     {
         private static Regex methodNameCleaner = new Regex(@"(\?[0-9\-]+)");
 
-        public static Map GetMap(this ScheduledCommand cmd)
-        {
-            if (cmd.mapId == ScheduledCommand.Global) return null;
-            return Find.Maps.Find(map => map.uniqueID == cmd.mapId);
-        }
-
         public static Faction GetFaction(this ScheduledCommand cmd)
         {
             if (cmd.factionId == ScheduledCommand.NoFaction) return null;
