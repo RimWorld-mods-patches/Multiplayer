@@ -180,7 +180,8 @@ internal sealed class CaravanMeetingsSuite(Peer hostPeer, Peer clientPeer, Cance
     /// <summary>The caravan's owner fires the meeting or demand, so that it runs for their colony.</summary>
     private async Task<Encounter> MeetAsync(Party party, bool demand = false)
     {
-        var fired = await FireIncident(party.Owner.Player, demand ? "CaravanDemand" : "CaravanMeeting", party.Name, points: demand ? 200 : null);
+        // With a few hundred points the game can pick a group of pirates who all cost more than it allows, and no demand comes.
+        var fired = await FireIncident(party.Owner.Player, demand ? "CaravanDemand" : "CaravanMeeting", party.Name, points: demand ? 1000 : null);
         if ((bool?)fired["fired"] != true) throw new CaseFailure("setup: the incident did not happen: " + fired.ToJsonString());
         await CaughtUpAsync();
         return new Encounter(party, demand);

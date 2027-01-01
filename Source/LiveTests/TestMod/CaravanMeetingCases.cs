@@ -21,13 +21,15 @@ public static partial class Actions
     {
         Sync.RegisterSyncMethod(typeof(Actions), nameof(StockCaravan));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(ClearMeetings));
+        Sync.RegisterSyncMethod(typeof(Actions), nameof(GiveUpHome));
         StateGroups["meetings"] = _ => MeetingState();
     }
 
     /// <summary>
     /// Gives the named caravan "caravan" that much "silver" in place of its weapons and goods, and shows its name in the game,
     /// on every peer, so that a dialog's text tells whose it is. A demand can then only ask for the silver: when it asks for
-    /// another thing first, the stack of silver can be too much for the rest, and the game makes no demand. For example {"caravan": "travellers", "silver": 400}.
+    /// another thing first, the stack of silver can be too much for the rest, and the game makes no demand.
+    /// For example {"caravan": "travellers", "silver": 400}.
     /// </summary>
     [DebugAction(Category, "Live: stock caravan", allowedGameStates = AllowedGameStates.Playing)]
     public static void StockCaravanRequest()
@@ -60,17 +62,25 @@ public static partial class Actions
     }
 
     /// <summary>
-    /// Gives up this player's settlement with the named "map", as its button does after the question whether to, for example
-    /// {"map": "B"}. Everyone on the map is lost.
+    /// Gives up this player's settlement with the named "map" on every peer, as its button does after the question whether to,
+    /// for example {"map": "B"}. Everyone on the map is gone first: the game would keep who is in an ancient casket there, and
+    /// fail to put them into the next caravan that it makes of such people.
     /// </summary>
     [DebugAction(Category, "Live: give up home", allowedGameStates = AllowedGameStates.Playing)]
-    public static void GiveUpHome()
+    public static void GiveUpHomeRequest()
     {
         var map = MapByName(Str(Request(), "map"));
         Require(map.Parent is Settlement && map.ParentFaction == Faction.OfPlayer, "A player can only give up a settlement of their own");
-        // Multiplayer syncs it.
-        AccessTools.Method(typeof(SettlementAbandonUtility), "Abandon").Invoke(null, [map.Parent]);
-        Emit("home_given_up", new { tile = map.Tile.tileId });
+        GiveUpHome((Settlement)map.Parent);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static void GiveUpHome(Settlement home)
+    {
+        RequireSynchronized("Giving up a home must be synchronized");
+        foreach (var pawn in home.Map.mapPawns.AllPawns.ToList().Where(p => !p.Destroyed)) pawn.Destroy();
+        AccessTools.Method(typeof(SettlementAbandonUtility), "Abandon").Invoke(null, [home]);
+        Emit("home_given_up", new { tile = home.Tile.tileId });
     }
 
     private static int Silver(Caravan caravan) =>
