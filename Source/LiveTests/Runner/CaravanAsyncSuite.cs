@@ -93,8 +93,8 @@ internal sealed class CaravanAsyncSuite(Peer hostPeer, Peer clientPeer, Cancella
     /// Looks twice at both games: at the dialogs, each map's and the world's speed, and each caravan's travel and its pawns'
     /// needs. The map and caravans of a <paramref name="held"/> colony must stand still, and everything else must go on, the
     /// world at the speed of the fastest map that runs. Without <paramref name="caravans"/> the held colony's caravans are only
-    /// reported. Fails with everything that differs. The held caravans whose pawns' needs go on are returned, so that a case can
-    /// finish its other checks first.
+    /// reported. Fails with everything that differs, or when a held caravan would stand still anyway. The held caravans whose
+    /// pawns' needs go on are returned, so that a case can finish its other checks first.
     /// </summary>
     private async Task<List<string>> CheckAsync(string when, JsonObject evidence, Encounter[] open, Colony? held = null, bool caravans = true)
     {
@@ -109,8 +109,18 @@ internal sealed class CaravanAsyncSuite(Peer hostPeer, Peer clientPeer, Cancella
         for (var i = 0; i < 2; i++) problems.AddRange(found[i].Except(found[1 - i]).Select(p => $"{p} in the {Peers[i].Role}'s game"));
         var needs = caravans ? first.Zip(second, (f, s) => NeedsOf(f, s, held)).SelectMany(n => n).Distinct().ToList() : [];
         if (problems.Count > 0) throw new CaseFailure($"{when}: {string.Join("; ", problems.Concat(needs))}", evidence);
+        var idle = caravans ? first.Concat(second).SelectMany(s => IdleOf(s, held)).Distinct().ToList() : [];
+        if (idle.Count > 0) throw new CaseFailure($"setup: {when}: {string.Join("; ", idle)}, so the case can't tell whether anything stops it", evidence);
         return needs;
     }
+
+    // The caravans of the held colony that would stand still anyway.
+    private static IEnumerable<string> IdleOf(JsonObject snapshot, Colony? held) =>
+        from caravan in snapshot["travel"]!["caravans"]!.AsObject()
+        where held != null && (int)caravan.Value!["colony"]! == held.Id
+        let rests = (bool)caravan.Value!["rests"]!
+        where rests || !(bool)caravan.Value["way"]!["moving"]!
+        select $"{held!.Name}'s caravan {caravan.Key} {(rests ? "rests for the night" : "has nowhere to go")}";
 
     // The caravans of the held colony whose pawns' needs changed between the two looks.
     private static IEnumerable<string> NeedsOf(JsonObject first, JsonObject second, Colony? held) =>
@@ -184,8 +194,11 @@ internal sealed class CaravanAsyncSuite(Peer hostPeer, Peer clientPeer, Cancella
         await RunUntilArrivedAsync(sent);
         await ResumeAsync();
         var meeting = await MeetAsync(party, check: true);
-        evidence["second_incident"] = (await FireAsync(party, demand: true, check: true)).DeepClone();
-        await CheckOnlyDialogsAsync("after a demand came during the meeting", evidence, [meeting]);
+        var second = await FireAsync(party, demand: true, check: true);
+        evidence["second_incident"] = second.DeepClone();
+        // A demand can also happen without a dialog.
+        await CheckOnlyDialogsAsync("after a demand came during the meeting", evidence, [meeting],
+            (bool?)second["fired"] == false ? [] : ["the game let the demand happen"]);
         await AnswerAsync(meeting, meeting.Leave);
         await CheckAsync("after the caravan moved on", evidence, []);
         // The same demand happens now, so it was the meeting that kept it away.
@@ -195,9 +208,9 @@ internal sealed class CaravanAsyncSuite(Peer hostPeer, Peer clientPeer, Cancella
         await CheckAsync("after the demand", evidence, []);
     }
 
-    private async Task CheckOnlyDialogsAsync(string when, JsonObject evidence, Encounter[] open)
+    private async Task CheckOnlyDialogsAsync(string when, JsonObject evidence, Encounter[] open, params string[] found)
     {
-        var problems = new List<string>();
+        var problems = found.ToList();
         var report = new JsonObject();
         evidence[when] = report;
         foreach (var player in Peers) await CheckDialogsAsync(player, open, report, problems);
