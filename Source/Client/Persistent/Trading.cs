@@ -50,6 +50,12 @@ namespace Multiplayer.Client
 
         public override bool IsSessionValid => trader != null && playerNegotiator != null;
 
+        /// <summary>
+        /// Whether a save holds the trader. A caravan that the player's caravan met is never added to the world, so
+        /// neither it nor its goods are in a save. Loading one ends such a trade, as it ends an open meeting.
+        /// </summary>
+        public bool CanBeSaved => trader is not Caravan { Spawned: false };
+
         public MpTradeSession(Map _) : base(null) { }
 
         private MpTradeSession(ITrader trader, Pawn playerNegotiator, bool giftMode) : base(null)
@@ -261,13 +267,17 @@ namespace Multiplayer.Client
         /// matched only the world tickable. The world skips its session check unless async time is on, so
         /// on a default server a caravan trade paused nothing at all while its window sat open.
         ///
-        /// Falls back to the negotiator's faction domain when there is no map, which covers the caravan
-        /// case without changing settlement trading.
+        /// Without async time it therefore pauses everything, as <see cref="CaravanEncounterSession"/> does:
+        /// the trading colony may have no map that could stop the others. With async time it falls back to the
+        /// negotiator's faction domain.
         /// </summary>
         public override bool IsCurrentlyPausing(Map map)
         {
             if (Map != null)
                 return map == Map;
+
+            if (!Multiplayer.GameComp.asyncTime)
+                return true;
 
             return map != null && PauseDomains.IsMapInPauseDomain(map, PauseOwnerFactionId);
         }

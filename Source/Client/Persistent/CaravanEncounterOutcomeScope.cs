@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
-using Multiplayer.Client.Factions;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
@@ -10,40 +10,18 @@ using Verse;
 namespace Multiplayer.Client.Persistent;
 
 /// <summary>
-/// Carries a caravan encounter's owning faction, and the local player's disinterest in it, across the
-/// long event its outcome may queue.
+/// Holds the camera of every player whose caravan an encounter isn't, while its incident and its outcome run.
 ///
-/// Vanilla's Attack option does not do its work when clicked. It queues a long event and returns:
+/// Both run in every game and jump to the caravan, or to the pawns on the new battle map. That is right for the player who
+/// met somebody, and wrong for everyone else. With multifaction off every player owns the caravan, and nothing is held.
 ///
-///     diaOption.action = () => LongEventHandler.QueueLongEvent(() => { ...generate, enter, jump... }, ...)
-///
-/// So the body runs after the synchronized command has finished and its context has been popped. Two
-/// things that were true during the command are no longer true when the body runs.
-///
-/// The faction is the serious one. That body is written in terms of Faction.OfPlayer -- goodwill, map
-/// ownership, which pawns count as the player's -- and outside the command that resolves to whichever
-/// faction each client happens to play. One faction's attack then adjusted a different faction's goodwill
-/// on every other machine, and CaravansBattlefield later looked for player pawns that were never there.
-/// SeedLongEvents already carries the RNG seed across this same boundary; this carries the faction.
-///
-/// The camera is the cosmetic one. The body jumps to the pawns it spawns, which is right for the faction
-/// that chose to attack and wrong for everyone else, who were dropped onto a battle that is not theirs.
-///
-/// With multifaction off every player shares the owning faction, so the push is a no-op and nothing is
-/// ever suppressed.
-///
-/// State only. The two patches that read it are separate classes below, because Harmony refuses to mix
-/// a TargetMethods bulk patch with an individually annotated one in the same class.
+/// Attack only queues a long event, which runs after the command. The event gets its faction from
+/// <c>LongEventFactions</c>, and whether to hold the camera from <see cref="CaravanEncounterLongEventCamera"/>.
 /// </summary>
 public static class CaravanEncounterOutcomeScope
 {
     /// <summary>Set only while an encounter this client does not own is running its incident or outcome.</summary>
     internal static bool holdingCamera;
-
-    /// <summary>Non-null only while an outcome is running and may still queue a long event.</summary>
-    internal static Faction pendingOwner;
-
-    internal static bool pendingHoldsCamera;
 
     /// <summary>Whether the caravan in <paramref name="parms"/> belongs to the faction this client plays.</summary>
     public static bool OwnedLocally(IncidentParms parms)
@@ -59,18 +37,10 @@ public static class CaravanEncounterOutcomeScope
 
     public static void EndIncident() => holdingCamera = false;
 
-    /// <summary>
-    /// Runs an encounter outcome, and arranges for anything it defers to a long event to run under
-    /// <paramref name="owner"/> as well.
-    /// </summary>
-    public static void RunOutcome(Faction owner, bool ownedLocally, Action body)
+    /// <summary>Runs an encounter's outcome, and holds the camera unless the encounter is this player's.</summary>
+    public static void RunOutcome(bool ownedLocally, Action body)
     {
-        var previousOwner = pendingOwner;
-        bool previousHolds = pendingHoldsCamera;
-        bool previousCamera = holdingCamera;
-
-        pendingOwner = owner;
-        pendingHoldsCamera = !ownedLocally;
+        bool previous = holdingCamera;
         holdingCamera = !ownedLocally;
 
         try
@@ -79,18 +49,11 @@ public static class CaravanEncounterOutcomeScope
         }
         finally
         {
-            // Only the immediate call is unwound here. A long event queued by the body carries its own
-            // copy of both, applied and undone in the wrapper below.
-            pendingOwner = previousOwner;
-            pendingHoldsCamera = previousHolds;
-            holdingCamera = previousCamera;
+            holdingCamera = previous;
         }
     }
 }
 
-/// <summary>
-/// Pins the camera while <see cref="CaravanEncounterOutcomeScope"/> says this client is a bystander.
-/// </summary>
 [HarmonyPatch]
 static class CaravanEncounterCameraLock
 {
@@ -107,43 +70,47 @@ static class CaravanEncounterCameraLock
     static bool Prefix() => !CaravanEncounterOutcomeScope.holdingCamera;
 }
 
-/// <summary>
-/// Wraps a long event queued by an outcome so the deferred body sees the same faction and the same camera
-/// decision the outcome had.
-///
-/// Mirrors <c>SeedLongEvents</c>, which does exactly this for the RNG state. Composed as one lambda with
-/// try/finally rather than by concatenating delegates, because an exception in a concatenated tail would
-/// leave the faction stack unbalanced for the rest of the session.
-/// </summary>
-[HarmonyPatch(typeof(LongEventHandler), nameof(LongEventHandler.QueueLongEvent),
-    typeof(Action), typeof(string), typeof(bool), typeof(Action<Exception>), typeof(bool), typeof(bool),
-    typeof(Action))]
-static class CaravanEncounterLongEventScope
+/// <summary>The long events that were queued while the camera was held, and hold it again when they run.</summary>
+static class CaravanEncounterLongEventCamera
 {
-    static void Prefix(ref Action action)
+    // By the action, which isn't wrapped for the same reason as in LongEventFactions
+    private static readonly ConditionalWeakTable<Action, object> holding = new();
+
+    public static void Record(Action action)
     {
-        if (CaravanEncounterOutcomeScope.pendingOwner == null || action == null)
-            return;
+        holding.Remove(action);
+        holding.Add(action, true);
+    }
 
-        var owner = CaravanEncounterOutcomeScope.pendingOwner;
-        bool hold = CaravanEncounterOutcomeScope.pendingHoldsCamera;
-        var body = action;
+    public static bool Holds(Action action) => action != null && holding.TryGetValue(action, out _);
+}
 
-        action = () =>
-        {
-            FactionExtensions.PushFaction(null, owner);
-            bool previousCamera = CaravanEncounterOutcomeScope.holdingCamera;
-            CaravanEncounterOutcomeScope.holdingCamera = hold;
+[HarmonyPatch(typeof(LongEventHandler), nameof(LongEventHandler.QueueLongEvent),
+    typeof(Action), typeof(string), typeof(bool), typeof(Action<Exception>), typeof(bool), typeof(bool), typeof(Action))]
+static class RecordLongEventCamera
+{
+    // A postfix gets the action as all prefixes left it
+    static void Postfix(Action action)
+    {
+        if (CaravanEncounterOutcomeScope.holdingCamera && action != null)
+            CaravanEncounterLongEventCamera.Record(action);
+    }
+}
 
-            try
-            {
-                body();
-            }
-            finally
-            {
-                CaravanEncounterOutcomeScope.holdingCamera = previousCamera;
-                FactionExtensions.PopFaction();
-            }
-        };
+// LongEventAlwaysSync makes all long events of commands synchronous
+[HarmonyPatch(typeof(LongEventHandler), nameof(LongEventHandler.UpdateCurrentSynchronousEvent))]
+static class ApplyLongEventCamera
+{
+    static void Prefix(out bool __state)
+    {
+        __state = CaravanEncounterLongEventCamera.Holds(LongEventHandler.currentEvent?.eventAction);
+        if (__state)
+            CaravanEncounterOutcomeScope.holdingCamera = true;
+    }
+
+    static void Finalizer(bool __state)
+    {
+        if (__state)
+            CaravanEncounterOutcomeScope.holdingCamera = false;
     }
 }

@@ -224,7 +224,11 @@ public class CaravanEncounterSession : ExposableSession, ISessionWithCreationRes
         if (entry.pawn?.GetCaravan() != targetCaravan)
             return null;
 
-        return new FloatMenuOption("MpCaravanEncounterSession".Translate(), () => OpenWindow());
+        // In English until Multiplayer-Locale has the key
+        if (!"MpCaravanEncounterSession".TryTranslate(out var label))
+            label = "Caravan encounter";
+
+        return new FloatMenuOption(label, () => OpenWindow());
     }
 
     /// <summary>
@@ -358,13 +362,9 @@ public class CaravanEncounterSession : ExposableSession, ISessionWithCreationRes
             return;
         }
 
-        // Run under the owning faction, not whichever faction each client happens to play. Vanilla's
-        // outcomes are written in terms of Faction.OfPlayer, and the Attack branch defers its body to a
-        // long event that outlives this command's own faction context.
-        CaravanEncounterOutcomeScope.RunOutcome(
-            targetCaravan?.Faction,
-            LocalPlayerOwnsThis,
-            option.action);
+        // Vanilla's outcomes are written in terms of Faction.OfPlayer. That is the owner here, as no other
+        // faction's command is accepted, and RecordLongEventFaction keeps it for the long event of Attack.
+        CaravanEncounterOutcomeScope.RunOutcome(LocalPlayerOwnsThis, option.action);
     }
 
     /// <summary>Ends the encounter normally and releases its pause.</summary>
