@@ -1,11 +1,6 @@
 name: macOS
 
 on:
-  push:
-    branches:
-      - integration
-    paths-ignore:
-      - 'README.md'
   workflow_dispatch:
 
 permissions:
