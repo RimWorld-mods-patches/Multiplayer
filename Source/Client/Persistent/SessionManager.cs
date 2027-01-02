@@ -218,6 +218,13 @@ public class SessionManager : IHasSessionData, ISessionManager
 
     public void ExposeSessions()
     {
+        if (Scribe.mode == LoadSaveMode.Saving)
+        {
+            var saved = exposableSessions.Where(s => s is not MpTradeSession { CanBeSaved: false }).ToList();
+            Scribe_Collections.Look(ref saved, "sessions", LookMode.Deep, Map);
+            return;
+        }
+
         Scribe_Collections.Look(ref exposableSessions, "sessions", LookMode.Deep, Map);
 
         if (Scribe.mode == LoadSaveMode.PostLoadInit)

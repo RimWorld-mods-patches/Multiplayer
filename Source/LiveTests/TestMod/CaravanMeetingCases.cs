@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using HarmonyLib;
 using LudeonTK;
 using Multiplayer.API;
 using Multiplayer.Client;
@@ -19,12 +21,15 @@ public static partial class Actions
     {
         Sync.RegisterSyncMethod(typeof(Actions), nameof(StockCaravan));
         Sync.RegisterSyncMethod(typeof(Actions), nameof(ClearMeetings));
+        Sync.RegisterSyncMethod(typeof(Actions), nameof(GiveUpHome));
         StateGroups["meetings"] = _ => MeetingState();
     }
 
     /// <summary>
-    /// Gives the named caravan "caravan" that much "silver", which a demand can ask for, and shows its name in the game, on
-    /// every peer, so that a dialog's text tells whose it is. For example {"caravan": "travellers", "silver": 400}.
+    /// Gives the named caravan "caravan" that much "silver" in place of its weapons and goods, and shows its name in the game,
+    /// on every peer, so that a dialog's text tells whose it is. A demand can then only ask for the silver: when it asks for
+    /// another thing first, the stack of silver can be too much for the rest, and the game makes no demand.
+    /// For example {"caravan": "travellers", "silver": 400}.
     /// </summary>
     [DebugAction(Category, "Live: stock caravan", allowedGameStates = AllowedGameStates.Playing)]
     public static void StockCaravanRequest()
@@ -40,13 +45,42 @@ public static partial class Actions
         RequireSynchronized("Stocking a caravan must be synchronized");
         var caravan = (Caravan)NamedWorldObject(name);
         caravan.Name = name;
+        var left = new List<string>();
+        foreach (var pawn in caravan.PawnsListForReading)
+            foreach (var thing in pawn.equipment?.AllEquipmentListForReading.Concat<Thing>(pawn.inventory.innerContainer).ToList() ?? [])
+            {
+                left.Add($"{thing.LabelCap} ({thing.MarketValue * thing.stackCount:F0})");
+                thing.Destroy();
+            }
         if (silver > 0)
         {
             var stack = ThingMaker.MakeThing(ThingDefOf.Silver);
             stack.stackCount = silver;
             CaravanInventoryUtility.GiveThing(caravan, stack);
         }
-        Emit("caravan_stocked", new { name, silver = Silver(caravan) });
+        Emit("caravan_stocked", new { name, silver = Silver(caravan), left });
+    }
+
+    /// <summary>
+    /// Gives up this player's settlement with the named "map" on every peer, as its button does after the question whether to,
+    /// for example {"map": "B"}. Everyone on the map is gone first: the game would keep who is in an ancient casket there, and
+    /// fail to put them into the next caravan that it makes of such people.
+    /// </summary>
+    [DebugAction(Category, "Live: give up home", allowedGameStates = AllowedGameStates.Playing)]
+    public static void GiveUpHomeRequest()
+    {
+        var map = MapByName(Str(Request(), "map"));
+        Require(map.Parent is Settlement && map.ParentFaction == Faction.OfPlayer, "A player can only give up a settlement of their own");
+        GiveUpHome((Settlement)map.Parent);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static void GiveUpHome(Settlement home)
+    {
+        RequireSynchronized("Giving up a home must be synchronized");
+        foreach (var pawn in home.Map.mapPawns.AllPawns.ToList().Where(p => !p.Destroyed)) pawn.Destroy();
+        AccessTools.Method(typeof(SettlementAbandonUtility), "Abandon").Invoke(null, [home]);
+        Emit("home_given_up", new { tile = home.Tile.tileId });
     }
 
     private static int Silver(Caravan caravan) =>
@@ -67,6 +101,10 @@ public static partial class Actions
         foreach (var session in MP.WorldComp.sessionManager.AllSessions.ToList()) MP.WorldComp.sessionManager.RemoveSession(session);
         foreach (var window in Find.WindowStack.Windows.Where(w => w is Dialog_NodeTree or TradingWindow or CaravanSplittingProxy).ToList())
             window.Close(doCloseSound: false);
+        // The game can make a later colonist from a pawn whose caravan is gone. They must not be reported by the old name.
+        var gone = Find.WorldObjects.Caravans.Where(c => c.Faction?.IsPlayer == true)
+            .SelectMany(c => c.PawnsListForReading).Select(p => p.thingIDNumber).ToHashSet();
+        foreach (var name in Named.ids.Where(n => gone.Contains(n.Value)).Select(n => n.Key).ToList()) Named.ids.Remove(name);
         ClearBattles();
         Emit("meetings_cleared", new { });
     }

@@ -10,7 +10,7 @@ downloads the version the harness pins.
 | `Runner/CoreSuite.cs` | The `core` suite, MP01–MP20: the default |
 | `Runner/CaravanAttackSuite.cs` | The five `caravan-attack` suites, CAT01–CAT13 |
 | `Runner/CaravanFormingSuite.cs` | The `caravan-forming` suite, CF01–CF05 |
-| `Runner/CaravanMeetingsSuite.cs` | The `caravan-meetings` suite, CM01–CM11 |
+| `Runner/CaravanMeetingsSuite.cs` | The `caravan-meetings` suite, CM01–CM14 |
 | `Runner/LongGameSuite.cs` | The `long-game` and `long-game-arbiter` suites, LG01–LG04 |
 | `TestMod/` | Their actions in the test mod: the stockpile and pawn fixture, the marker, ritual and desync cases, the battles of caravans, forming a caravan, caravan meetings, and founding a colony |
 | `livetests.proj` | The harness pin (repository, version, commit) and this repo's settings |
@@ -130,15 +130,17 @@ Languages`), as the cases find the window on the Dialogs button by its text.
 
 `caravan-meetings` hosts two colonies without async time and checks who gets the choice in a caravan meeting or demand, and
 that both games stand still until every one is answered. It isn't part of a normal run: name it with
-`--suite caravan-meetings`. CM01 to CM08 fail until RIMW-268 is fixed. It needs the game windows, as the Dialogs button is
+`--suite caravan-meetings`. It needs the game windows, as the Dialogs button is
 part of the colonist bar, and a local build of Multiplayer needs its translations, as for `caravan-forming`.
 
 - Every check covers both games: the open dialogs, what the Dialogs button of each group on the colonist bar offers, the
   trade window, and the clocks, looked at twice. The game runs when a caravan meets another, so a pause can only come from
   the meeting. A case stops at the first check that finds something wrong and names all of it.
 - The caravan's owner fires the incident. A caravan bears its test name in the game too, so a dialog's text tells whose it is.
-- A fix gives its option on the Dialogs button a text of its own. Any option that isn't a trade's, a split's or a forming
-  caravan's counts as a meeting's.
+- Any option on the Dialogs button that isn't a trade's, a split's or a forming caravan's counts as a meeting's.
+- In CM12 the client joins while colony A trades with the caravan it met. That caravan is in no save, so the trade ends in
+  both games, as an open meeting does in CM10.
+- In CM13 colony B gives up its map, and in CM14 colony A too. Both run last, as no other case works without the maps.
 - The Dialogs button of every caravan offers an open trade of any colony, and a split opens its window for the other colony
   too (both RIMW-499). No case fails for either; the evidence in the report shows both.
 

@@ -1,5 +1,7 @@
 using HarmonyLib;
 using Multiplayer.API;
+using Multiplayer.Client.Persistent;
+using Multiplayer.Common;
 using RimWorld;
 using RimWorld.Planet;
 using System.Collections.Generic;
@@ -36,7 +38,23 @@ namespace Multiplayer.Client
 
         public override Map Map => playerNegotiator.Map;
 
+        /// <summary>
+        /// The faction whose time this trade blocks.
+        ///
+        /// Derived rather than stored so saves written before this existed still load. The negotiator is
+        /// the reliable source: for a caravan trade the pawn has no map at all, which is exactly the case
+        /// <see cref="IsCurrentlyPausing"/> used to get wrong.
+        /// </summary>
+        public int PauseOwnerFactionId =>
+            playerNegotiator?.Faction?.loadID ?? PauseDomainRules.NoFaction;
+
         public override bool IsSessionValid => trader != null && playerNegotiator != null;
+
+        /// <summary>
+        /// Whether a save holds the trader. A caravan that the player's caravan met is never added to the world, so
+        /// neither it nor its goods are in a save. Loading one ends such a trade, as it ends an open meeting.
+        /// </summary>
+        public bool CanBeSaved => trader is not Caravan { Spawned: false };
 
         public MpTradeSession(Map _) : base(null) { }
 
@@ -243,7 +261,26 @@ namespace Multiplayer.Client
             deal.caravanDirty = true;
         }
 
-        public override bool IsCurrentlyPausing(Map map) => map == Map;
+        /// <summary>
+        /// A settlement trade pauses the map it happens on. A caravan trade has no map -- the negotiator
+        /// is travelling, so <see cref="Map"/> is null -- and the old <c>map == Map</c> test therefore
+        /// matched only the world tickable. The world skips its session check unless async time is on, so
+        /// on a default server a caravan trade paused nothing at all while its window sat open.
+        ///
+        /// Without async time it therefore pauses everything, as <see cref="CaravanEncounterSession"/> does:
+        /// the trading colony may have no map that could stop the others. With async time it falls back to the
+        /// negotiator's faction domain.
+        /// </summary>
+        public override bool IsCurrentlyPausing(Map map)
+        {
+            if (Map != null)
+                return map == Map;
+
+            if (!Multiplayer.GameComp.asyncTime)
+                return true;
+
+            return map != null && PauseDomains.IsMapInPauseDomain(map, PauseOwnerFactionId);
+        }
 
         public override FloatMenuOption GetBlockingWindowOptions(ColonistBar.Entry entry)
         {
