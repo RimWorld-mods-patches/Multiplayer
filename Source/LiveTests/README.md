@@ -1,6 +1,6 @@
 # API-driven Multiplayer live tests
 
-Multiplayer's own cases for the [RimWorld live-test harness](https://github.com/RimWorld-mods-patches/rimworld-livetests),
+Multiplayer's own cases for the [RimWorld live-test harness](https://github.com/RimOPS/rimworld-livetests),
 which runs them in two native RimWorld **1.7** games on Windows and macOS. They are not part of the distributed
 Multiplayer mod or the ordinary solution build. A released RIMAPI build drives the games over HTTP; the runner
 downloads the version the harness pins.
