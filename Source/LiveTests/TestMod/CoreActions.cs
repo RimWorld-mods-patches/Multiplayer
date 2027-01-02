@@ -53,6 +53,7 @@ public static partial class Actions
         RegisterCaravanAttack();
         RegisterCaravanForming();
         RegisterCaravanMeetings();
+        RegisterCaravanAsync();
         RegisterFounding();
     }
 

@@ -11,6 +11,8 @@ downloads the version the harness pins.
 | `Runner/CaravanAttackSuite.cs` | The five `caravan-attack` suites, CAT01–CAT13 |
 | `Runner/CaravanFormingSuite.cs` | The `caravan-forming` suite, CF01–CF05 |
 | `Runner/CaravanMeetingsSuite.cs` | The `caravan-meetings` suite, CM01–CM11 |
+| `Runner/CaravanAsyncSuite.cs` | The `caravan-async` suite, CY01–CY07 |
+| `Runner/CaravanSuite.cs` | The steps that `caravan-meetings` and `caravan-async` share |
 | `Runner/LongGameSuite.cs` | The `long-game` and `long-game-arbiter` suites, LG01–LG04 |
 | `TestMod/` | Their actions in the test mod: the stockpile and pawn fixture, the marker, ritual and desync cases, the battles of caravans, forming a caravan, caravan meetings, and founding a colony |
 | `livetests.proj` | The harness pin (repository, version, commit) and this repo's settings |
@@ -141,6 +143,27 @@ part of the colonist bar, and a local build of Multiplayer needs its translation
   caravan's counts as a meeting's.
 - The Dialogs button of every caravan offers an open trade of any colony, and a split opens its window for the other colony
   too (both RIMW-499). No case fails for either; the evidence in the report shows both.
+
+### Caravans with async time
+
+`caravan-async` takes the caravans of `caravan-meetings` into a game with async time, where each map has its own speed. A
+meeting, trade or split must then pause colony A alone, while colony B plays on. It isn't part of a normal run: name it with
+`--suite caravan-async`. CY01 to CY04 fail until RIMW-269 is fixed, and CY06 until RIMW-270.
+
+- Colony A's map runs at Fast and colony B's at Normal. The world, and with it every caravan, runs at the speed of the
+  fastest map that isn't paused, so it slows down to colony B's speed while colony A waits.
+- A check compares two looks at both games, 360 ticks of Multiplayer's timer apart: the ticks of each map and of the world,
+  and each caravan's way and its pawns' needs (`travel` in the snapshot). The timer runs on while a map is paused, so the
+  result doesn't depend on how fast the PC is. A pawn's needs change every 150 ticks of the world.
+- The needs of pawns in a caravan go on with the world's pawns, not with the caravan's own tick. Stopping the caravan alone
+  doesn't stop them, which only CY01 checks, after its other checks.
+- During A's meeting CY01 compares B's travel with elapsed world ticks in each game. If B crosses a tile, it adds the
+  cost of the new leg to the change in remaining cost. Rest or arrival makes this check inconclusive (`setup:`), as
+  it does for the stopped caravans in CY01 and CY06.
+- The day of CY05 runs last. It can end at night, when caravans rest, and the other cases need caravans that travel.
+- In CY03 the game is asked whether the incident may happen, as the storyteller asks. It must not happen, with or without a
+  dialog. Once the meeting is over the same incident must happen, so that a refusal can only come from the meeting.
+- In CY04 the report shows whether the trading caravan itself stops, but the case doesn't check it.
 
 ### Founding a colony and a long game
 

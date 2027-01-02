@@ -54,7 +54,7 @@ public static partial class Actions
 
     /// <summary>
     /// Ends what an earlier case left on every peer: the world's sessions, such as a trade or a split, their windows and every
-    /// open dialog, and what <see cref="ClearBattles"/> removes, the caravans among it.
+    /// open dialog, a colony's pawns on another colony's home map, and what <see cref="ClearBattles"/> removes, the caravans among it.
     /// </summary>
     [DebugAction(Category, "Live: clear meetings", allowedGameStates = AllowedGameStates.Playing)]
     public static void ClearMeetingsRequest() => ClearMeetings();
@@ -67,6 +67,14 @@ public static partial class Actions
         foreach (var session in MP.WorldComp.sessionManager.AllSessions.ToList()) MP.WorldComp.sessionManager.RemoveSession(session);
         foreach (var window in Find.WindowStack.Windows.Where(w => w is Dialog_NodeTree or TradingWindow or CaravanSplittingProxy).ToList())
             window.Close(doCloseSound: false);
+        foreach (var map in Find.Maps)
+            foreach (var visitor in map.mapPawns.AllPawnsSpawned
+                         .Where(p => p.Faction is { IsPlayer: true } && map.ParentFaction is { IsPlayer: true } && p.Faction != map.ParentFaction).ToList())
+                visitor.Destroy();
+        // The game can make a later colonist from a pawn whose caravan is gone. They must not be reported by the old name.
+        var gone = Find.WorldObjects.Caravans.Where(c => c.Faction?.IsPlayer == true)
+            .SelectMany(c => c.PawnsListForReading).Select(p => p.thingIDNumber).ToHashSet();
+        foreach (var name in Named.ids.Where(n => gone.Contains(n.Value)).Select(n => n.Key).ToList()) Named.ids.Remove(name);
         ClearBattles();
         Emit("meetings_cleared", new { });
     }
@@ -123,8 +131,9 @@ public static partial class Actions
     }
 
     /// <summary>
-    /// Uses this player's window for splitting a caravan. "do" is "move", which puts the named "pawn" into the new caravan, as
-    /// the arrow in its row does, or "accept", the button. For example {"do": "move", "pawn": "walker"}.
+    /// Uses this player's window for splitting a caravan. "do" is "move", which puts the named "pawn", or that much "silver",
+    /// into the new caravan, as the arrows in its row do, or "accept" or "cancel", the buttons.
+    /// For example {"do": "move", "pawn": "walker"}.
     /// </summary>
     [DebugAction(Category, "Live: split window", allowedGameStates = AllowedGameStates.Playing)]
     public static void SplitWindow()
@@ -137,19 +146,25 @@ public static partial class Actions
         switch (action)
         {
             case "move":
-                var row = session.GetTransferableByThingId(NamedThing(Str(request, "pawn")).thingIDNumber);
-                Require(row != null, $"The caravan has no {Str(request, "pawn")}");
+                var silver = Int(request, "silver", 0);
+                var thing = silver == 0 ? NamedThing(Str(request, "pawn"))
+                    : CaravanInventoryUtility.AllInventoryItems(session.Caravan).FirstOrDefault(t => t.def == ThingDefOf.Silver);
+                var row = thing == null ? null : session.GetTransferableByThingId(thing.thingIDNumber);
+                Require(row != null, $"The caravan has no {(silver == 0 ? Str(request, "pawn") : "silver")}");
                 // Under Multiplayer's watch, as the arrows do. It is sent a moment later, not at once.
                 SyncFieldUtil.FieldWatchPrefix();
                 SyncFields.SyncTradeableCount.Watch(new MpTransferableReference(session, row));
-                row.AdjustTo(1);
+                row.AdjustTo(silver == 0 ? 1 : silver);
                 SyncFieldUtil.FieldWatchPostfix();
                 break;
             case "accept":
                 session.AcceptSplitSession();
                 break;
+            case "cancel":
+                session.CancelSplittingSession();
+                break;
             default:
-                Require(false, $"\"do\" is move or accept, not {action}");
+                Require(false, $"\"do\" is move, accept or cancel, not {action}");
                 break;
         }
         Emit("split_window", new { done = action });
