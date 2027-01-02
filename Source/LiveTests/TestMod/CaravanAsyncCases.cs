@@ -38,7 +38,11 @@ public static partial class Actions
         {
             colony = c.Faction.loadID,
             // What is left of the way to the next tile, too: a tile can take thousands of ticks.
-            way = new { tile = c.Tile.tileId, moving = c.pather.Moving, cost_left = c.pather.nextTileCostLeft },
+            way = new
+            {
+                tile = c.Tile.tileId, next = c.pather.nextTile.tileId, moving = c.pather.Moving,
+                cost_left = c.pather.nextTileCostLeft, cost_total = c.pather.nextTileCostTotal,
+            },
             rests = c.NightResting,
             needs = c.PawnsListForReading.Where(p => p.needs != null).ToDictionary(ThingName,
                 p => p.needs.AllNeeds.ToDictionary(n => n.def.defName, n => n.CurLevel)),

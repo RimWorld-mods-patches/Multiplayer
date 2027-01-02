@@ -28,6 +28,7 @@
       <Compile Include="..\Client\Util\DeterministicHash.cs" Link="Client\DeterministicHash.cs" />
       <Compile Include="..\Client\Util\HashCodeTranspiler.cs" Link="Client\HashCodeTranspiler.cs" />
       <Compile Include="..\Client\Patches\ViewedMapTracker.cs" Link="Client\ViewedMapTracker.cs" />
+      <Compile Include="..\LiveTests\Runner\CaravanProgress.cs" Link="LiveTests\CaravanProgress.cs" />
       <ProjectReference Include="..\ChatCommandContracts\ChatCommandContracts.csproj" />
       <ProjectReference Include="..\Common\Common.csproj" />
       <ProjectReference Include="..\SourceGen\SourceGen.csproj" ReferenceOutputAssembly="true" />

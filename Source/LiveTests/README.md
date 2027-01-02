@@ -157,7 +157,9 @@ meeting, trade or split must then pause colony A alone, while colony B plays on.
   result doesn't depend on how fast the PC is. A pawn's needs change every 150 ticks of the world.
 - The needs of pawns in a caravan go on with the world's pawns, not with the caravan's own tick. Stopping the caravan alone
   doesn't stop them, which only CY01 checks, after its other checks.
-- A caravan that rests or has arrived stands still anyway. CY01 and CY06 then fail with "setup:", not as stopped.
+- During A's meeting CY01 compares B's travel with elapsed world ticks in each game. If B crosses a tile, it adds the
+  cost of the new leg to the change in remaining cost. Rest or arrival makes this check inconclusive (`setup:`), as
+  it does for the stopped caravans in CY01 and CY06.
 - The day of CY05 runs last. It can end at night, when caravans rest, and the other cases need caravans that travel.
 - In CY03 the game is asked whether the incident may happen, as the storyteller asks. It must not happen, with or without a
   dialog. Once the meeting is over the same incident must happen, so that a refusal can only come from the meeting.

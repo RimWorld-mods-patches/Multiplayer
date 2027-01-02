@@ -96,7 +96,8 @@ internal sealed class CaravanAsyncSuite(Peer hostPeer, Peer clientPeer, Cancella
     /// reported. Fails with everything that differs, or when a held caravan would stand still anyway. The held caravans whose
     /// pawns' needs go on are returned, so that a case can finish its other checks first.
     /// </summary>
-    private async Task<List<string>> CheckAsync(string when, JsonObject evidence, Encounter[] open, Colony? held = null, bool caravans = true)
+    private async Task<List<string>> CheckAsync(string when, JsonObject evidence, Encounter[] open, Colony? held = null,
+        bool caravans = true, Party? travelling = null)
     {
         var problems = new List<string>();
         var first = await WaitPair();
@@ -105,6 +106,12 @@ internal sealed class CaravanAsyncSuite(Peer hostPeer, Peer clientPeer, Cancella
         evidence[when] = report;
         foreach (var player in Peers) await CheckDialogsAsync(player, open, report, problems);
         var found = first.Zip(second, (f, s) => ClockProblems(f, s, held, caravans)).ToList();
+        if (travelling != null)
+        {
+            for (var i = 0; i < 2; i++)
+                if (CaravanProgress.Problem(first[i]["travel"]!, second[i]["travel"]!, travelling.Owner.Name, travelling.Name) is { } problem)
+                    found[i].Add(problem);
+        }
         problems.AddRange(found[0].Intersect(found[1]).Select(p => p + " in both games"));
         for (var i = 0; i < 2; i++) problems.AddRange(found[i].Except(found[1 - i]).Select(p => $"{p} in the {Peers[i].Role}'s game"));
         var needs = caravans ? first.Zip(second, (f, s) => NeedsOf(f, s, held)).SelectMany(n => n).Distinct().ToList() : [];
@@ -164,7 +171,7 @@ internal sealed class CaravanAsyncSuite(Peer hostPeer, Peer clientPeer, Cancella
         await TravelAsync(party, second, other);
         await CheckAsync("before the meeting", evidence, []);
         var meeting = await MeetAsync(party);
-        var needs = await CheckAsync("while the caravan meets another", evidence, [meeting], held: a);
+        var needs = await CheckAsync("while the caravan meets another", evidence, [meeting], held: a, travelling: other);
         await AnswerAsync(meeting, meeting.Leave);
         await CheckAsync("after the caravan moved on", evidence, []);
         if (needs.Count > 0) throw new CaseFailure($"while the caravan meets another: {string.Join("; ", needs)}", evidence);
